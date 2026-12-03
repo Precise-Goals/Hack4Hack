@@ -93,6 +93,35 @@
         "lgbm_dw_0.1": 0.963668
       },
       "notes": "Tested in-fold inner-CV downweight=0.25 on ~1% high-confidence mislabeled training rows; OOF logloss 0.15332 -> 0.15590 in 554.5s."
+    },
+    {
+      "id": "iter_13_feature_stability",
+      "name": "In-Fold Feature Stability & Gain Pruning (100% of 332 feats)",
+      "oof_macro_f1": 0.963995,
+      "fold_f1_mean": 0.963988,
+      "fold_f1_std": 0.003904,
+      "penalized_score": 0.963402,
+      "fold_scores": [
+        0.956671,
+        0.966515,
+        0.967716,
+        0.965471,
+        0.963565
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.945265,
+        "imbalance": 0.957987,
+        "misalignment": 0.975363,
+        "bearing_fault": 0.967231,
+        "looseness": 0.974126
+      },
+      "models": {
+        "keep_100pct": 0.963995,
+        "keep_85pct": 0.964016,
+        "keep_70pct": 0.963841
+      },
+      "notes": "Audited 332 combined features across 5 folds and tested strictly in-fold gain pruning (100%/85%/70%); best=100% in 223.6s."
     }
   ]
 }
