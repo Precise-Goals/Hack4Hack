@@ -14,7 +14,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import f1_score
 
 from hack4hack.config import ARTIFACTS_DIR, DEFAULT_BATCH_SIZE, EPS, MACHINE_TYPES, RANDOM_STATE, VALID_LABELS
-from hack4hack.cv import GroupStandardScaler, HealthyBaselineResidualTransformer
+from hack4hack.cv import GroupStandardScaler, HealthyBaselineResidualTransformer, compute_infold_noise_weights
 
 _BASELINE_BANDS: tuple[tuple[int, int], ...] = (
     (0, 50),
@@ -259,6 +259,7 @@ def run_lgbm_cv(
     model_name: str = "lgbm",
     use_healthy_residuals: bool = False,
     sample_weight: np.ndarray | None = None,
+    noise_downweight: float | None = None,
 ) -> CVModelResult:
     """Train regularized multiclass LightGBM across canonical 5-fold Stratified CV."""
     n_classes = len(VALID_LABELS)
@@ -304,7 +305,16 @@ def run_lgbm_cv(
             "eval_set": [(X_va, y_train_idx[va_idx])],
             "callbacks": [lgb.early_stopping(stopping_rounds=80, verbose=False)],
         }
-        if sample_weight is not None:
+        if noise_downweight is not None:
+            nw, _ = compute_infold_noise_weights(
+                X_tr,
+                y_train_idx[tr_idx],
+                n_classes=n_classes,
+                downweight_val=noise_downweight,
+                random_state=RANDOM_STATE + fold_id,
+            )
+            fit_kw["sample_weight"] = nw if sample_weight is None else nw * sample_weight[tr_idx]
+        elif sample_weight is not None:
             fit_kw["sample_weight"] = sample_weight[tr_idx]
         model.fit(X_tr, y_train_idx[tr_idx], **fit_kw)
         va_p = model.predict_proba(X_va)

@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from hack4hack.config import CURATED_TRAIN_FILE, N_SPLITS, RANDOM_STATE, VALID_LABELS
-from hack4hack.cv import GroupStandardScaler, HealthyBaselineResidualTransformer, get_cv_splits
+from hack4hack.cv import GroupStandardScaler, HealthyBaselineResidualTransformer, compute_infold_noise_weights, get_cv_splits
 from hack4hack.data import load_machines
 from hack4hack.ensemble import (
     blend_probabilities,
@@ -218,3 +218,26 @@ def test_healthy_baseline_residual_zero_leakage() -> None:
     _ = t2.transform(X_va_b)
     assert np.allclose(t1.transform(X_tr.iloc[:20]).to_numpy(), t2.transform(X_tr.iloc[:20]).to_numpy())
     assert np.isfinite(t1.transform(X_va_a).to_numpy()).all()
+
+
+def test_infold_noise_weights_detects_corrupted_labels() -> None:
+    """compute_infold_noise_weights downweights intentionally flipped training rows cleanly."""
+    rng = np.random.default_rng(21)
+    n_per = 40
+    X_parts = []
+    y_parts = []
+    for c in range(5):
+        center = np.zeros(6)
+        center[c] = 6.0
+        X_parts.append(rng.normal(loc=center, scale=0.4, size=(n_per, 6)))
+        y_parts.append(np.full(n_per, c, dtype=np.int64))
+    X = np.vstack(X_parts).astype(np.float32)
+    y = np.concatenate(y_parts)
+    # Flip 3 labels deterministically
+    y_noisy = y.copy()
+    y_noisy[[0, 50, 120]] = [1, 2, 0]
+    w, inner_oof = compute_infold_noise_weights(X, y_noisy, n_classes=5, inner_splits=3, downweight_val=0.1)
+    assert w.shape == (len(y),)
+    assert inner_oof.shape == (len(y), 5)
+    assert np.all(w[[0, 50, 120]] < 0.5)
+    assert np.mean(w == 1.0) > 0.90
