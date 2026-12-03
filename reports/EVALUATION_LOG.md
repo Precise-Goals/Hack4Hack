@@ -46,3 +46,12 @@
   - `catboost_grp`: OOF Macro-F1 = `0.962192`
   - `nested_oof_ensemble_uncalibrated`: OOF Macro-F1 = `0.963902`
   - `nested_oof_ensemble_final`: OOF Macro-F1 = `0.964065`
+
+## V2 Progression (0.99+ Campaign)
+
+| ID | Name | OOF Macro-F1 | Fold Mean ± Std | Penalized | healthy | imbalance | misalignment | bearing_fault | looseness |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `iter_10_curated_csv_v2_bench` | DSP V2 Curated Features (172 cols) + Baseline LightGBM | **0.9637** | 0.9637 ± 0.0050 | 0.9630 | 0.9448 | 0.9570 | 0.9740 | 0.9663 | 0.9765 |
+
+### V2 Iteration Notes
+- **`iter_10_curated_csv_v2_bench`** (DSP V2 Curated Features (172 cols) + Baseline LightGBM): OOF=`0.963702`, Regenerated 172-feature curated CSVs in 192.8s; OOF=0.963702 vs V1 iter_2_physics_lgbm=0.963291.

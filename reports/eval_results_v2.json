@@ -1,0 +1,43 @@
+{
+  "metric": "macro_f1",
+  "n_splits": 5,
+  "random_state": 42,
+  "classes": [
+    "healthy",
+    "imbalance",
+    "misalignment",
+    "bearing_fault",
+    "looseness"
+  ],
+  "v1_best_oof": 0.964065,
+  "v1_best_public_lb": 0.9775,
+  "iterations": [
+    {
+      "id": "iter_10_curated_csv_v2_bench",
+      "name": "DSP V2 Curated Features (172 cols) + Baseline LightGBM",
+      "oof_macro_f1": 0.963702,
+      "fold_f1_mean": 0.963699,
+      "fold_f1_std": 0.004955,
+      "penalized_score": 0.962956,
+      "fold_scores": [
+        0.954561,
+        0.968443,
+        0.966607,
+        0.966338,
+        0.962548
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.944799,
+        "imbalance": 0.956956,
+        "misalignment": 0.973984,
+        "bearing_fault": 0.966255,
+        "looseness": 0.976518
+      },
+      "models": {
+        "v2_features_lgbm": 0.963702
+      },
+      "notes": "Regenerated 172-feature curated CSVs in 192.8s; OOF=0.963702 vs V1 iter_2_physics_lgbm=0.963291."
+    }
+  ]
+}
