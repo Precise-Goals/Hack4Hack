@@ -122,6 +122,34 @@
         "keep_70pct": 0.963841
       },
       "notes": "Audited 332 combined features across 5 folds and tested strictly in-fold gain pruning (100%/85%/70%); best=100% in 223.6s."
+    },
+    {
+      "id": "iter_14_lgbm_stage1_2",
+      "name": "LightGBM Stage 1 (lr=0.05) + Stage 2 Optuna Capacity (3-seed)",
+      "oof_macro_f1": 0.96402,
+      "fold_f1_mean": 0.964016,
+      "fold_f1_std": 0.003575,
+      "penalized_score": 0.96348,
+      "fold_scores": [
+        0.957366,
+        0.967009,
+        0.966849,
+        0.96551,
+        0.963346
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.945201,
+        "imbalance": 0.957977,
+        "misalignment": 0.974821,
+        "bearing_fault": 0.967115,
+        "looseness": 0.974987
+      },
+      "models": {
+        "lgbm_stage1": 0.963887,
+        "lgbm_stage2_3seed": 0.96402
+      },
+      "notes": "Stage 1 OOF=0.963887 (iter=99); Stage 2 Optuna (14 trials, 8 pruned, 3-seed) best={'max_depth': 8, 'num_leaves': 46, 'min_child_samples': 61} -> OOF=0.964020 in 1143.7s."
     }
   ]
 }

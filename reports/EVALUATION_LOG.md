@@ -55,9 +55,11 @@
 | `iter_11_healthy_residuals` | In-Fold HealthyBaselineResiduals + GroupStandardScaler + LightGBM | **0.9642** | 0.9642 ± 0.0039 | 0.9636 | 0.9458 | 0.9590 | 0.9743 | 0.9672 | 0.9747 |
 | `iter_12_noise_reweighting` | In-Fold Confident-Learning Noise Reweighting (dw=0.25) | **0.9637** | 0.9637 ± 0.0041 | 0.9630 | 0.9450 | 0.9589 | 0.9740 | 0.9666 | 0.9740 |
 | `iter_13_feature_stability` | In-Fold Feature Stability & Gain Pruning (100% of 332 feats) | **0.9640** | 0.9640 ± 0.0039 | 0.9634 | 0.9453 | 0.9580 | 0.9754 | 0.9672 | 0.9741 |
+| `iter_14_lgbm_stage1_2` | LightGBM Stage 1 (lr=0.05) + Stage 2 Optuna Capacity (3-seed) | **0.9640** | 0.9640 ± 0.0036 | 0.9635 | 0.9452 | 0.9580 | 0.9748 | 0.9671 | 0.9750 |
 
 ### V2 Iteration Notes
 - **`iter_10_curated_csv_v2_bench`** (DSP V2 Curated Features (172 cols) + Baseline LightGBM): OOF=`0.963702`, Regenerated 172-feature curated CSVs in 192.8s; OOF=0.963702 vs V1 iter_2_physics_lgbm=0.963291.
 - **`iter_11_healthy_residuals`** (In-Fold HealthyBaselineResiduals + GroupStandardScaler + LightGBM): OOF=`0.964189`, Added strictly in-fold HealthyBaselineResidualTransformer (11 target residuals + z-scores) + 136 GroupStandardScaler features in 70.0s.
 - **`iter_12_noise_reweighting`** (In-Fold Confident-Learning Noise Reweighting (dw=0.25)): OOF=`0.963669`, Tested in-fold inner-CV downweight=0.25 on ~1% high-confidence mislabeled training rows; OOF logloss 0.15332 -> 0.15590 in 554.5s.
 - **`iter_13_feature_stability`** (In-Fold Feature Stability & Gain Pruning (100% of 332 feats)): OOF=`0.963995`, Audited 332 combined features across 5 folds and tested strictly in-fold gain pruning (100%/85%/70%); best=100% in 223.6s.
+- **`iter_14_lgbm_stage1_2`** (LightGBM Stage 1 (lr=0.05) + Stage 2 Optuna Capacity (3-seed)): OOF=`0.964020`, Stage 1 OOF=0.963887 (iter=99); Stage 2 Optuna (14 trials, 8 pruned, 3-seed) best={'max_depth': 8, 'num_leaves': 46, 'min_child_samples': 61} -> OOF=0.964020 in 1143.7s.
