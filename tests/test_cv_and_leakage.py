@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from hack4hack.config import CURATED_TRAIN_FILE, N_SPLITS, RANDOM_STATE, VALID_LABELS
-from hack4hack.cv import GroupStandardScaler, get_cv_splits
+from hack4hack.cv import GroupStandardScaler, HealthyBaselineResidualTransformer, get_cv_splits
 from hack4hack.data import load_machines
 from hack4hack.ensemble import (
     blend_probabilities,
@@ -183,3 +183,38 @@ def test_ensemble_probability_and_nested_oof_invariants() -> None:
     assert 0.0 <= summary.full_oof_macro_f1 <= 1.0
     assert np.allclose(np.sum(summary.oof_blend_probs, axis=1), 1.0, atol=1e-6)
     assert np.allclose(np.sum(summary.test_blend_probs, axis=1), 1.0, atol=1e-6)
+
+
+def test_healthy_baseline_residual_zero_leakage() -> None:
+    """HealthyBaselineResidualTransformer fits solely on y==healthy training rows and ignores fault/val rows."""
+    rng = np.random.default_rng(11)
+    n_tr, n_va = 80, 30
+    def _df(n: int, fault_scale: float = 0.0) -> pd.DataFrame:
+        load = rng.uniform(20, 100, size=n)
+        return pd.DataFrame({
+            "rpm": rng.uniform(1000, 3000, size=n),
+            "f1": rng.uniform(16, 50, size=n),
+            "load_pct": load,
+            "power_kw": rng.choice([7.5, 15.0, 37.0], size=n),
+            "age_years": rng.uniform(1, 10, size=n),
+            "is_motor_base": rng.integers(0, 2, size=n),
+            "machine_type_pump": np.ones(n),
+            "amp_1x": 0.02 + 0.0005 * load + fault_scale,
+            "rms": 0.03 + 0.0005 * load + fault_scale,
+            "temperature_c": 45.0 + 10.0 * fault_scale,
+        })
+
+    X_tr = _df(n_tr, 0.0)
+    y_tr = np.array([0] * 50 + [1] * 30)
+    X_tr_corrupt = X_tr.copy()
+    X_tr_corrupt.loc[y_tr == 1, "amp_1x"] += 999.0  # non-healthy rows must not affect fit
+
+    X_va_a = _df(n_va, 0.5)
+    X_va_b = _df(n_va, 5000.0)
+
+    t1 = HealthyBaselineResidualTransformer(healthy_value=0, random_state=42).fit(X_tr, y_tr)
+    t2 = HealthyBaselineResidualTransformer(healthy_value=0, random_state=42).fit(X_tr_corrupt, y_tr)
+    assert np.allclose(t1.transform(X_va_a).to_numpy(), t2.transform(X_va_a).to_numpy())
+    _ = t2.transform(X_va_b)
+    assert np.allclose(t1.transform(X_tr.iloc[:20]).to_numpy(), t2.transform(X_tr.iloc[:20]).to_numpy())
+    assert np.isfinite(t1.transform(X_va_a).to_numpy()).all()

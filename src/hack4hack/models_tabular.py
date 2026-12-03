@@ -14,7 +14,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import f1_score
 
 from hack4hack.config import ARTIFACTS_DIR, DEFAULT_BATCH_SIZE, EPS, MACHINE_TYPES, RANDOM_STATE, VALID_LABELS
-from hack4hack.cv import GroupStandardScaler
+from hack4hack.cv import GroupStandardScaler, HealthyBaselineResidualTransformer
 
 _BASELINE_BANDS: tuple[tuple[int, int], ...] = (
     (0, 50),
@@ -186,8 +186,18 @@ def select_group_norm_columns(feature_cols: list[str]) -> list[str]:
         "high_low_energy_ratio",
         "env_",
         "env500_",
+        "env250_",
+        "env750_",
+        "wenv_",
         "max_bearing_env_",
+        "max_subband_",
         "bearing_vs_1x_env_ratio",
+        "sin_res_rms_ratio",
+        "res_no1x_",
+        "half_",
+        "non_hum_rms",
+        "even_orders_sum",
+        "odd_orders_sum",
         "temperature_c",
         "temp_per_load",
         "rms_per_load",
@@ -205,10 +215,16 @@ def _prepare_fold_matrices(
     train_meta: pd.DataFrame | None = None,
     test_meta: pd.DataFrame | None = None,
     group_norm_cols: list[str] | None = None,
+    y_train_idx: np.ndarray | None = None,
+    use_healthy_residuals: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Build fold-specific feature matrices with optional strictly in-fold GroupStandardScaler."""
+    """Build fold-specific feature matrices with optional strictly in-fold scalers & healthy residuals."""
     X_tr_base = X_train_df.iloc[tr_idx]
     X_va_base = X_train_df.iloc[va_idx]
+
+    tr_blocks = [X_tr_base.to_numpy(dtype=np.float32)]
+    va_blocks = [X_va_base.to_numpy(dtype=np.float32)]
+    te_blocks = [X_test_df.to_numpy(dtype=np.float32)]
 
     if train_meta is not None and test_meta is not None and group_norm_cols:
         scaler = GroupStandardScaler(
@@ -217,19 +233,18 @@ def _prepare_fold_matrices(
             suffix="_grp_z",
         )
         scaler.fit(X_tr_base, train_meta.iloc[tr_idx])
-        tr_grp = scaler.transform(X_tr_base, train_meta.iloc[tr_idx])
-        va_grp = scaler.transform(X_va_base, train_meta.iloc[va_idx])
-        te_grp = scaler.transform(X_test_df, test_meta)
+        tr_blocks.append(scaler.transform(X_tr_base, train_meta.iloc[tr_idx]).to_numpy(dtype=np.float32))
+        va_blocks.append(scaler.transform(X_va_base, train_meta.iloc[va_idx]).to_numpy(dtype=np.float32))
+        te_blocks.append(scaler.transform(X_test_df, test_meta).to_numpy(dtype=np.float32))
 
-        X_tr = np.hstack([X_tr_base.to_numpy(dtype=np.float32), tr_grp.to_numpy(dtype=np.float32)])
-        X_va = np.hstack([X_va_base.to_numpy(dtype=np.float32), va_grp.to_numpy(dtype=np.float32)])
-        X_te = np.hstack([X_test_df.to_numpy(dtype=np.float32), te_grp.to_numpy(dtype=np.float32)])
-        return X_tr, X_va, X_te
+    if use_healthy_residuals and y_train_idx is not None:
+        hl_tr = HealthyBaselineResidualTransformer(healthy_value=0, random_state=RANDOM_STATE)
+        hl_tr.fit(X_tr_base, y_train_idx[tr_idx])
+        tr_blocks.append(hl_tr.transform(X_tr_base).to_numpy(dtype=np.float32))
+        va_blocks.append(hl_tr.transform(X_va_base).to_numpy(dtype=np.float32))
+        te_blocks.append(hl_tr.transform(X_test_df).to_numpy(dtype=np.float32))
 
-    X_tr = X_tr_base.to_numpy(dtype=np.float32)
-    X_va = X_va_base.to_numpy(dtype=np.float32)
-    X_te = X_test_df.to_numpy(dtype=np.float32)
-    return X_tr, X_va, X_te
+    return np.hstack(tr_blocks), np.hstack(va_blocks), np.hstack(te_blocks)
 
 
 def run_lgbm_cv(
@@ -242,6 +257,8 @@ def run_lgbm_cv(
     group_norm_cols: list[str] | None = None,
     params: dict[str, Any] | None = None,
     model_name: str = "lgbm",
+    use_healthy_residuals: bool = False,
+    sample_weight: np.ndarray | None = None,
 ) -> CVModelResult:
     """Train regularized multiclass LightGBM across canonical 5-fold Stratified CV."""
     n_classes = len(VALID_LABELS)
@@ -277,16 +294,19 @@ def run_lgbm_cv(
             train_meta=train_meta,
             test_meta=test_meta,
             group_norm_cols=group_norm_cols,
+            y_train_idx=y_train_idx,
+            use_healthy_residuals=use_healthy_residuals,
         )
         fold_params = dict(base_params)
         fold_params["random_state"] = RANDOM_STATE + fold_id
         model = lgb.LGBMClassifier(**fold_params)
-        model.fit(
-            X_tr,
-            y_train_idx[tr_idx],
-            eval_set=[(X_va, y_train_idx[va_idx])],
-            callbacks=[lgb.early_stopping(stopping_rounds=80, verbose=False)],
-        )
+        fit_kw: dict[str, Any] = {
+            "eval_set": [(X_va, y_train_idx[va_idx])],
+            "callbacks": [lgb.early_stopping(stopping_rounds=80, verbose=False)],
+        }
+        if sample_weight is not None:
+            fit_kw["sample_weight"] = sample_weight[tr_idx]
+        model.fit(X_tr, y_train_idx[tr_idx], **fit_kw)
         va_p = model.predict_proba(X_va)
         oof_probs[va_idx] = va_p
         test_probs += model.predict_proba(X_te) / len(splits)

@@ -20,7 +20,7 @@ from hack4hack.cv import get_cv_splits
 from hack4hack.cv_utils import record_v2_iteration
 from hack4hack.data import load_all_raw, load_machines, save_curated_csv
 from hack4hack.features import extract_features
-from hack4hack.models_tabular import run_lgbm_cv
+from hack4hack.models_tabular import run_lgbm_cv, select_group_norm_columns
 
 LABEL_TO_IDX: dict[str, int] = {lbl: idx for idx, lbl in enumerate(VALID_LABELS)}
 
@@ -84,12 +84,67 @@ def step_curated_v2_bench() -> None:
     print("Per-class F1:", {k: round(v, 5) for k, v in m.per_class_f1.items()})
 
 
+def step_healthy_residuals() -> None:
+    """PR #8: Benchmark strictly in-fold HealthyBaselineResidualTransformer + GroupStandardScaler V2."""
+    t0 = time.perf_counter()
+    tr_cur, te_cur, train_meta, test_meta, y_idx = _load_curated_or_raise()
+    feat_cols = [c for c in te_cur.columns if c != "id"]
+    X_tr_df = tr_cur[feat_cols]
+    X_te_df = te_cur[feat_cols]
+    splits = get_cv_splits(y_idx, n_splits=N_SPLITS, random_state=RANDOM_STATE)
+    grp_cols = select_group_norm_columns(feat_cols)
+
+    lgbm_params = {
+        "n_estimators": 2000,
+        "learning_rate": 0.035,
+        "num_leaves": 47,
+        "min_child_samples": 35,
+        "subsample": 0.85,
+        "subsample_freq": 1,
+        "colsample_bytree": 0.75,
+        "reg_alpha": 0.5,
+        "reg_lambda": 2.0,
+        "class_weight": "balanced",
+    }
+    res = run_lgbm_cv(
+        X_tr_df,
+        y_idx,
+        X_te_df,
+        splits,
+        train_meta=train_meta,
+        test_meta=test_meta,
+        group_norm_cols=grp_cols,
+        params=lgbm_params,
+        model_name="v2_healthy_res_lgbm",
+        use_healthy_residuals=True,
+    )
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(ARTIFACTS_DIR / "iter11_healthy_res_lgbm_oof.npy", res.oof_probs.astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter11_healthy_res_lgbm_test.npy", res.test_probs.astype(np.float32))
+
+    m = record_v2_iteration(
+        iter_id="iter_11_healthy_residuals",
+        name="In-Fold HealthyBaselineResiduals + GroupStandardScaler + LightGBM",
+        models_dict={"v2_healthy_res_lgbm": res.oof_macro_f1},
+        oof_probs=res.oof_probs,
+        y_true_idx=y_idx,
+        splits=splits,
+        notes=(
+            f"Added strictly in-fold HealthyBaselineResidualTransformer (11 target residuals + z-scores) + "
+            f"{len(grp_cols)} GroupStandardScaler features in {time.perf_counter() - t0:.1f}s."
+        ),
+    )
+    print(f"HealthyResiduals LightGBM OOF={m.oof_macro_f1:.6f}, Fold={m.fold_f1_mean:.6f}+-{m.fold_f1_std:.6f}")
+    print("Per-class F1:", {k: round(v, 5) for k, v in m.per_class_f1.items()})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--step", required=True)
     args = parser.parse_args()
     steps = {
         "curated_v2_bench": step_curated_v2_bench,
+        "healthy_residuals": step_healthy_residuals,
     }
     if args.step not in steps:
         raise ValueError(f"Unknown step {args.step!r}")

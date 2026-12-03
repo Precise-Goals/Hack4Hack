@@ -38,6 +38,33 @@
         "v2_features_lgbm": 0.963702
       },
       "notes": "Regenerated 172-feature curated CSVs in 192.8s; OOF=0.963702 vs V1 iter_2_physics_lgbm=0.963291."
+    },
+    {
+      "id": "iter_11_healthy_residuals",
+      "name": "In-Fold HealthyBaselineResiduals + GroupStandardScaler + LightGBM",
+      "oof_macro_f1": 0.964189,
+      "fold_f1_mean": 0.964185,
+      "fold_f1_std": 0.003917,
+      "penalized_score": 0.963597,
+      "fold_scores": [
+        0.956629,
+        0.967162,
+        0.96726,
+        0.965222,
+        0.96465
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.945812,
+        "imbalance": 0.958967,
+        "misalignment": 0.974272,
+        "bearing_fault": 0.96724,
+        "looseness": 0.974652
+      },
+      "models": {
+        "v2_healthy_res_lgbm": 0.964189
+      },
+      "notes": "Added strictly in-fold HealthyBaselineResidualTransformer (11 target residuals + z-scores) + 136 GroupStandardScaler features in 70.0s."
     }
   ]
 }

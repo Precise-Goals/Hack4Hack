@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import StratifiedKFold
 
-from hack4hack.config import N_SPLITS, RANDOM_STATE
+from hack4hack.config import EPS, N_SPLITS, RANDOM_STATE
 
 
 def get_cv_splits(
@@ -122,3 +123,118 @@ class GroupStandardScaler:
     def fit_transform(self, X_df: pd.DataFrame, meta_df: pd.DataFrame) -> pd.DataFrame:
         """Fit on ``(X_df, meta_df)`` and return standardized features."""
         return self.fit(X_df, meta_df).transform(X_df, meta_df)
+
+
+class HealthyBaselineResidualTransformer:
+    """Strictly in-fold healthy-machine baseline regressor producing physics excess residuals.
+
+    Fits regressors exclusively on ``y == healthy_label`` training rows using operating
+    metadata (excluding ``temperature_c`` and vibration features) so that every row gets
+    leakage-free residuals and z-scores measuring deviation from a healthy twin.
+    """
+
+    DEFAULT_META_PREDICTORS: tuple[str, ...] = (
+        "rpm",
+        "f1",
+        "load_pct",
+        "power_kw",
+        "age_years",
+        "is_motor_base",
+        "machine_type_pump",
+        "machine_type_fan",
+        "machine_type_compressor",
+        "machine_type_conveyor_motor",
+        "bearing_model_6205",
+        "bearing_model_6206",
+        "bearing_model_6305",
+        "bearing_model_6308",
+        "bearing_model_NU206",
+        "bearing_model_22310",
+    )
+
+    DEFAULT_LOG_TARGETS: tuple[str, ...] = (
+        "amp_1x",
+        "amp_1x_ls",
+        "rms",
+        "non_hum_rms",
+        "amp_2x",
+        "amp_3x",
+        "sum_3_10x",
+        "sin_res_rms_ratio",
+        "max_bearing_env_amp",
+        "env500_max_bearing_amp",
+    )
+
+    def __init__(
+        self,
+        healthy_value: int | str = 0,
+        random_state: int = RANDOM_STATE,
+    ) -> None:
+        self.healthy_value = healthy_value
+        self.random_state = random_state
+        self.predictor_cols_: list[str] = []
+        self.target_specs_: list[tuple[str, bool]] = []  # (col_name, use_log1p_1e4)
+        self.models_: dict[str, tuple[HistGradientBoostingRegressor, float]] = {}
+
+    @staticmethod
+    def _transform_target(vals: np.ndarray, use_log: bool) -> np.ndarray:
+        if use_log:
+            return np.log1p(np.maximum(vals, 0.0) / 1e-4)
+        return vals
+
+    def fit(self, X_df: pd.DataFrame, y_tr: np.ndarray | pd.Series) -> HealthyBaselineResidualTransformer:
+        """Fit baseline regressors strictly on training-fold healthy rows."""
+        y_arr = np.asarray(y_tr)
+        if len(X_df) != len(y_arr):
+            raise ValueError(f"Length mismatch: len(X_df)={len(X_df)} vs len(y_tr)={len(y_arr)}")
+        hl_mask = y_arr == self.healthy_value
+        if int(np.sum(hl_mask)) < 10:
+            raise ValueError(f"Too few healthy rows ({int(np.sum(hl_mask))}) to fit HealthyBaselineResidualTransformer.")
+
+        self.predictor_cols_ = [c for c in self.DEFAULT_META_PREDICTORS if c in X_df.columns]
+        if not self.predictor_cols_:
+            raise ValueError("No metadata predictor columns found in X_df.")
+
+        self.target_specs_ = [(c, True) for c in self.DEFAULT_LOG_TARGETS if c in X_df.columns]
+        if "temperature_c" in X_df.columns:
+            self.target_specs_.append(("temperature_c", False))
+
+        X_hl = X_df.loc[hl_mask, self.predictor_cols_].to_numpy(dtype=np.float64, copy=False)
+        self.models_ = {}
+        for idx, (col, use_log) in enumerate(self.target_specs_):
+            y_hl = self._transform_target(X_df.loc[hl_mask, col].to_numpy(dtype=np.float64), use_log)
+            reg = HistGradientBoostingRegressor(
+                max_depth=4,
+                max_iter=150,
+                learning_rate=0.05,
+                min_samples_leaf=30,
+                l2_regularization=1.0,
+                random_state=self.random_state + idx,
+            )
+            reg.fit(X_hl, y_hl)
+            pred_hl = reg.predict(X_hl)
+            r_std = float(np.std(y_hl - pred_hl, ddof=1)) if len(y_hl) > 2 else 1.0
+            self.models_[col] = (reg, max(r_std, 1e-6))
+
+        return self
+
+    def transform(self, X_df: pd.DataFrame) -> pd.DataFrame:
+        """Compute healthy baseline residuals and standardized excess scores."""
+        if not self.models_:
+            raise RuntimeError("HealthyBaselineResidualTransformer must be fitted before transform().")
+        X_pred = X_df[self.predictor_cols_].to_numpy(dtype=np.float64, copy=False)
+        out: dict[str, np.ndarray] = {}
+        for col, use_log in self.target_specs_:
+            reg, r_std = self.models_[col]
+            actual = self._transform_target(X_df[col].to_numpy(dtype=np.float64), use_log)
+            expected = reg.predict(X_pred)
+            resid = actual - expected
+            out[f"hres_{col}"] = resid
+            out[f"hz_{col}"] = resid / (r_std + EPS)
+
+        if "hz_max_bearing_env_amp" in out and "hz_amp_1x" in out:
+            out["hz_bearing_vs_1x"] = out["hz_max_bearing_env_amp"] - out["hz_amp_1x"]
+        excess_parts = [out[k] for k in ("hz_amp_1x_ls", "hz_amp_2x", "hz_max_bearing_env_amp", "hz_sum_3_10x") if k in out]
+        if excess_parts:
+            out["hz_max_fault_excess"] = np.maximum.reduce(excess_parts)
+        return pd.DataFrame(out, index=X_df.index)
