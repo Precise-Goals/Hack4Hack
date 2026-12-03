@@ -234,6 +234,34 @@
         "xgb_stage4_5seed": 0.964651
       },
       "notes": "Stage 3 reg best={'subsample': 0.8891466019459815, 'colsample_bytree': 0.545993668135612, 'reg_alpha': 0.2664692065151386, 'reg_lambda': 0.9381544412682006, 'gamma': 0.06974559737719155} (3 pruned) -> Stage 4 lr=0.01, 5-seed mean_iter=955, OOF=0.964651 in 1853.8s."
+    },
+    {
+      "id": "iter_18_catboost_staged",
+      "name": "CatBoost Staged Optuna + lr=0.02 5-Seed Fit",
+      "oof_macro_f1": 0.962819,
+      "fold_f1_mean": 0.962819,
+      "fold_f1_std": 0.004088,
+      "penalized_score": 0.962206,
+      "fold_scores": [
+        0.956165,
+        0.966859,
+        0.96649,
+        0.964403,
+        0.960179
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.943629,
+        "imbalance": 0.956799,
+        "misalignment": 0.973862,
+        "bearing_fault": 0.966607,
+        "looseness": 0.973199
+      },
+      "models": {
+        "catboost_stage1": 0.961835,
+        "catboost_stage4_5seed": 0.962819
+      },
+      "notes": "Stage 1 OOF=0.961835 -> Stage 4 5-seed OOF=0.962819 (std=0.004088) in 4631.8s."
     }
   ]
 }

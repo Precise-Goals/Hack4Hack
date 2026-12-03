@@ -484,15 +484,16 @@ def tune_catboost_staged(
     base_cb: dict[str, Any] = {
         "loss_function": "MultiClass",
         "eval_metric": "MultiClass",
-        "iterations": 2500,
+        "iterations": 3000,
         "learning_rate": 0.05,
         "depth": 6,
         "l2_leaf_reg": 6.0,
-        "rsm": 0.75,
+        "bootstrap_type": "Bernoulli",
+        "subsample": 0.85,
         "random_strength": 1.0,
         "auto_class_weights": "Balanced",
         "early_stopping_rounds": 100,
-        "thread_count": -1,
+        "task_type": "GPU",
         "train_dir": str(ARTIFACTS_DIR / "catboost_info"),
         "verbose": False,
     }
@@ -502,7 +503,7 @@ def tune_catboost_staged(
         cand = {
             "depth": trial.suggest_int("depth", 5, 8),
             "l2_leaf_reg": trial.suggest_float("l2_leaf_reg", 1.5, 16.0, log=True),
-            "rsm": trial.suggest_float("rsm", 0.55, 0.95),
+            "subsample": trial.suggest_float("subsample", 0.65, 0.96),
             "random_strength": trial.suggest_float("random_strength", 0.3, 3.0),
         }
         pen, _, _, _, _ = _run_cb(dict(base_cb, **cand), seeds=search_seeds, trial=trial)
