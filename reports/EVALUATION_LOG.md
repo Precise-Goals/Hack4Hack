@@ -57,6 +57,7 @@
 | `iter_13_feature_stability` | In-Fold Feature Stability & Gain Pruning (100% of 332 feats) | **0.9640** | 0.9640 ± 0.0039 | 0.9634 | 0.9453 | 0.9580 | 0.9754 | 0.9672 | 0.9741 |
 | `iter_14_lgbm_stage1_2` | LightGBM Stage 1 (lr=0.05) + Stage 2 Optuna Capacity (3-seed) | **0.9640** | 0.9640 ± 0.0036 | 0.9635 | 0.9452 | 0.9580 | 0.9748 | 0.9671 | 0.9750 |
 | `iter_15_lgbm_stage3_4` | LightGBM Stage 3 Reg Optuna + Stage 4 (lr=0.01, 5-seed) | **0.9644** | 0.9643 ± 0.0042 | 0.9637 | 0.9460 | 0.9582 | 0.9748 | 0.9677 | 0.9750 |
+| `iter_16_xgb_stage1_2` | XGBoost CUDA Stage 1 (lr=0.05) + Stage 2 Optuna Capacity (3-seed) | **0.9644** | 0.9644 ± 0.0041 | 0.9638 | 0.9461 | 0.9586 | 0.9745 | 0.9677 | 0.9752 |
 
 ### V2 Iteration Notes
 - **`iter_10_curated_csv_v2_bench`** (DSP V2 Curated Features (172 cols) + Baseline LightGBM): OOF=`0.963702`, Regenerated 172-feature curated CSVs in 192.8s; OOF=0.963702 vs V1 iter_2_physics_lgbm=0.963291.
@@ -65,3 +66,4 @@
 - **`iter_13_feature_stability`** (In-Fold Feature Stability & Gain Pruning (100% of 332 feats)): OOF=`0.963995`, Audited 332 combined features across 5 folds and tested strictly in-fold gain pruning (100%/85%/70%); best=100% in 223.6s.
 - **`iter_14_lgbm_stage1_2`** (LightGBM Stage 1 (lr=0.05) + Stage 2 Optuna Capacity (3-seed)): OOF=`0.964020`, Stage 1 OOF=0.963887 (iter=99); Stage 2 Optuna (14 trials, 8 pruned, 3-seed) best={'max_depth': 8, 'num_leaves': 46, 'min_child_samples': 61} -> OOF=0.964020 in 1143.7s.
 - **`iter_15_lgbm_stage3_4`** (LightGBM Stage 3 Reg Optuna + Stage 4 (lr=0.01, 5-seed)): OOF=`0.964350`, Stage 3 reg best={'subsample': 0.7256156074562002, 'colsample_bytree': 0.9310837707021247, 'reg_alpha': 0.014421778475846699, 'reg_lambda': 0.6552478369348512, 'min_split_gain': 0.04682462131664506} (9 pruned) -> Stage 4 lr=0.01, 5-seed mean_iter=512, OOF=0.964350 in 1832.9s.
+- **`iter_16_xgb_stage1_2`** (XGBoost CUDA Stage 1 (lr=0.05) + Stage 2 Optuna Capacity (3-seed)): OOF=`0.964404`, Stage 1 OOF=0.964171 (iter=258); Stage 2 Optuna (14 trials, 4 pruned, 3-seed) best={'max_depth': 8, 'min_child_weight': 6.842980978186519, 'max_bin': 128} -> OOF=0.964404 in 2412.6s.

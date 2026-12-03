@@ -74,5 +74,41 @@
     "penalized": 0.9637148443774327,
     "mean_best_iter": 511.56,
     "n_seeds": 5
+  },
+  "xgb_stage1": {
+    "oof_macro_f1": 0.9641707712806834,
+    "fold_std": 0.0034747884991169595,
+    "penalized": 0.9636469777676588,
+    "mean_best_iter": 257.8
+  },
+  "xgb_stage2": {
+    "best_params": {
+      "max_depth": 8,
+      "min_child_weight": 6.842980978186519,
+      "max_bin": 128
+    },
+    "oof_macro_f1": 0.9644041187211363,
+    "fold_std": 0.004099485951239396,
+    "penalized": 0.9637839146111535,
+    "mean_best_iter": 204.93333333333334,
+    "n_trials": 14,
+    "n_pruned": 4
+  },
+  "xgb_stage2_best_params": {
+    "objective": "multi:softprob",
+    "num_class": 5,
+    "eval_metric": "mlogloss",
+    "tree_method": "hist",
+    "device": "cuda",
+    "n_estimators": 2500,
+    "learning_rate": 0.05,
+    "max_depth": 8,
+    "min_child_weight": 6.842980978186519,
+    "max_bin": 128,
+    "subsample": 0.85,
+    "colsample_bytree": 0.75,
+    "reg_alpha": 0.5,
+    "reg_lambda": 3.0,
+    "n_jobs": -1
   }
 }

@@ -178,6 +178,34 @@
         "lgbm_stage4_5seed": 0.96435
       },
       "notes": "Stage 3 reg best={'subsample': 0.7256156074562002, 'colsample_bytree': 0.9310837707021247, 'reg_alpha': 0.014421778475846699, 'reg_lambda': 0.6552478369348512, 'min_split_gain': 0.04682462131664506} (9 pruned) -> Stage 4 lr=0.01, 5-seed mean_iter=512, OOF=0.964350 in 1832.9s."
+    },
+    {
+      "id": "iter_16_xgb_stage1_2",
+      "name": "XGBoost CUDA Stage 1 (lr=0.05) + Stage 2 Optuna Capacity (3-seed)",
+      "oof_macro_f1": 0.964404,
+      "fold_f1_mean": 0.964399,
+      "fold_f1_std": 0.004099,
+      "penalized_score": 0.963784,
+      "fold_scores": [
+        0.956628,
+        0.967676,
+        0.966781,
+        0.967037,
+        0.963872
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.946069,
+        "imbalance": 0.958589,
+        "misalignment": 0.974525,
+        "bearing_fault": 0.96767,
+        "looseness": 0.975168
+      },
+      "models": {
+        "xgb_stage1": 0.964171,
+        "xgb_stage2_3seed": 0.964404
+      },
+      "notes": "Stage 1 OOF=0.964171 (iter=258); Stage 2 Optuna (14 trials, 4 pruned, 3-seed) best={'max_depth': 8, 'min_child_weight': 6.842980978186519, 'max_bin': 128} -> OOF=0.964404 in 2412.6s."
     }
   ]
 }
