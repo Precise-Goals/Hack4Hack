@@ -127,6 +127,57 @@
       },
       "runtime_sec": 1248.08,
       "notes": "Added strictly in-fold GroupStandardScaler(machine_type, sensor_mount) on 96 physics features (225 total features); OOF Macro-F1: LGBM=0.9634, XGB=0.9633, CatBoost=0.9622, Blend=0.9637."
+    },
+    {
+      "iteration": 4,
+      "id": "iter_4_cnn_ensemble",
+      "name": "1D Spectral-Envelope ResNet + Nested OOF Ensemble & Macro-F1 Calibration",
+      "oof_macro_f1": 0.964065,
+      "per_class_f1": {
+        "healthy": 0.945941,
+        "imbalance": 0.959878,
+        "misalignment": 0.974923,
+        "bearing_fault": 0.962542,
+        "looseness": 0.97704
+      },
+      "models": {
+        "cnn_resnet": {
+          "oof_macro_f1": 0.948326,
+          "fold_scores": []
+        },
+        "lgbm_grp": {
+          "oof_macro_f1": 0.963401
+        },
+        "xgb_grp": {
+          "oof_macro_f1": 0.963271
+        },
+        "catboost_grp": {
+          "oof_macro_f1": 0.962192
+        },
+        "nested_oof_ensemble_uncalibrated": {
+          "oof_macro_f1": 0.963902
+        },
+        "nested_oof_ensemble_final": {
+          "oof_macro_f1": 0.964065,
+          "full_oof_macro_f1": 0.964557,
+          "blend_weights": {
+            "lgbm_grp": 0.426891,
+            "xgb_grp": 0.446075,
+            "catboost_grp": 0.038963,
+            "cnn_resnet": 0.088071
+          },
+          "class_multipliers": {
+            "healthy": 0.947867,
+            "imbalance": 1.196682,
+            "misalignment": 0.900474,
+            "bearing_fault": 0.912322,
+            "looseness": 1.042654
+          }
+        }
+      },
+      "submission_path": "submission.csv",
+      "runtime_sec": 22.34,
+      "notes": "Trained 5-fold PyTorch 1D Spectral-Envelope ResNet (OOF=0.9483) with strict in-fold scaling & label_smoothing=0.03; combined with GBDT suite via nested OOF optimization (weights={'lgbm_grp': 0.426891, 'xgb_grp': 0.446075, 'catboost_grp': 0.038963, 'cnn_resnet': 0.088071}, nested uncalibrated=0.9639, nested calibrated=0.9641); wrote validated 10,000-row submission.csv."
     }
   ]
 }

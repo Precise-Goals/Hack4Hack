@@ -19,11 +19,14 @@ from hack4hack.config import (
     N_SPLITS,
     RANDOM_STATE,
     REPORTS_DIR,
+    SUBMISSION_FILE,
     VALID_LABELS,
 )
 from hack4hack.cv import get_cv_splits
-from hack4hack.data import load_all_raw, load_machines, save_curated_csv
+from hack4hack.data import load_all_raw, load_machines, load_sample_submission, save_curated_csv
+from hack4hack.ensemble import nested_oof_validate_and_fit
 from hack4hack.features import extract_features
+from hack4hack.models_cnn import run_cnn_cv
 from hack4hack.models_tabular import (
     CVModelResult,
     compute_metrics,
@@ -375,5 +378,142 @@ def run_iteration_3() -> dict[str, Any]:
     print(
         f"[Iter 3] LGBM={res_lgbm.oof_macro_f1:.4f}, XGB={res_xgb.oof_macro_f1:.4f}, "
         f"CatBoost={res_cat.oof_macro_f1:.4f} -> Blend OOF Macro-F1 = {blend_macro:.4f} ({elapsed:.1f}s)"
+    )
+    return entry
+
+
+def write_submission(
+    test_ids: pd.Series | np.ndarray,
+    probs: np.ndarray,
+    class_multipliers: np.ndarray,
+    out_path: Path = SUBMISSION_FILE,
+) -> Path:
+    """Write validated 10,000-row submission.csv matching sample_submission.csv order."""
+    pred_idx = np.argmax(probs * class_multipliers[None, :], axis=1)
+    labels = [IDX_TO_LABEL[int(i)] for i in pred_idx]
+
+    sub = pd.DataFrame({"id": np.asarray(test_ids, dtype=str), "label": labels})
+    sample_sub = load_sample_submission()
+    if len(sub) != len(sample_sub) or not (sub["id"].to_numpy() == sample_sub["id"].to_numpy()).all():
+        raise ValueError("Generated submission IDs do not match sample_submission.csv order.")
+    if not set(sub["label"].unique()).issubset(set(VALID_LABELS)):
+        raise ValueError("Submission contains invalid label values.")
+
+    sub.to_csv(out_path, index=False)
+    return out_path
+
+
+def run_iteration_4(force_retrain_cnn: bool = True) -> dict[str, Any]:
+    """Execute Iteration 4: 1D Spectral-Envelope ResNet + nested OOF ensemble & calibration."""
+    t0 = time.perf_counter()
+    X_train, train_df, X_test, test_df, bearings_df = load_all_raw(mmap_vibration=True)
+    y_idx = _encode_labels(train_df["label"])
+    splits = get_cv_splits(y_idx, n_splits=N_SPLITS, random_state=RANDOM_STATE)
+
+    # Ensure Iteration 3 GBDT OOF/test matrices exist
+    req_prefixes = ("iter3_lgbm_grp", "iter3_xgb_grp", "iter3_catboost_grp")
+    if not all(
+        (ARTIFACTS_DIR / f"{p}_oof.npy").exists() and (ARTIFACTS_DIR / f"{p}_test.npy").exists()
+        for p in req_prefixes
+    ):
+        run_iteration_3()
+
+    lgbm_oof = np.load(ARTIFACTS_DIR / "iter3_lgbm_grp_oof.npy").astype(np.float64)
+    lgbm_test = np.load(ARTIFACTS_DIR / "iter3_lgbm_grp_test.npy").astype(np.float64)
+    xgb_oof = np.load(ARTIFACTS_DIR / "iter3_xgb_grp_oof.npy").astype(np.float64)
+    xgb_test = np.load(ARTIFACTS_DIR / "iter3_xgb_grp_test.npy").astype(np.float64)
+    cat_oof = np.load(ARTIFACTS_DIR / "iter3_catboost_grp_oof.npy").astype(np.float64)
+    cat_test = np.load(ARTIFACTS_DIR / "iter3_catboost_grp_test.npy").astype(np.float64)
+
+    cnn_oof_path = ARTIFACTS_DIR / "iter4_cnn_resnet_oof.npy"
+    cnn_test_path = ARTIFACTS_DIR / "iter4_cnn_resnet_test.npy"
+    if force_retrain_cnn or not (cnn_oof_path.exists() and cnn_test_path.exists()):
+        res_cnn = run_cnn_cv(
+            X_train,
+            train_df,
+            y_idx,
+            X_test,
+            test_df,
+            bearings_df,
+            splits,
+            batch_size=128,
+            max_epochs=22,
+            patience=6,
+            lr=1.5e-3,
+            label_smoothing=0.03,
+        )
+        _save_oof_and_test("iter4_cnn_resnet", res_cnn)
+        cnn_oof = res_cnn.oof_probs
+        cnn_test = res_cnn.test_probs
+        cnn_f1 = res_cnn.oof_macro_f1
+        cnn_folds = [round(s, 6) for s in res_cnn.fold_scores]
+    else:
+        cnn_oof = np.load(cnn_oof_path).astype(np.float64)
+        cnn_test = np.load(cnn_test_path).astype(np.float64)
+        cnn_f1, _ = compute_metrics(y_idx, cnn_oof)
+        cnn_folds = []
+
+    model_names = ["lgbm_grp", "xgb_grp", "catboost_grp", "cnn_resnet"]
+    oof_list = [lgbm_oof, xgb_oof, cat_oof, cnn_oof]
+    test_list = [lgbm_test, xgb_test, cat_test, cnn_test]
+
+    summary = nested_oof_validate_and_fit(model_names, oof_list, test_list, y_idx, splits)
+
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(ARTIFACTS_DIR / "iter4_ensemble_oof.npy", summary.oof_blend_probs.astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter4_ensemble_test.npy", summary.test_blend_probs.astype(np.float32))
+
+    sub_path = write_submission(
+        test_ids=test_df["id"],
+        probs=summary.test_blend_probs,
+        class_multipliers=summary.class_multipliers,
+        out_path=SUBMISSION_FILE,
+    )
+
+    elapsed = time.perf_counter() - t0
+    weights_dict = {n: round(float(w), 6) for n, w in zip(model_names, summary.alpha_weights)}
+    mult_dict = {lbl: round(float(m), 6) for lbl, m in zip(VALID_LABELS, summary.class_multipliers)}
+
+    lgbm_f1, _ = compute_metrics(y_idx, lgbm_oof)
+    xgb_f1, _ = compute_metrics(y_idx, xgb_oof)
+    cat_f1, _ = compute_metrics(y_idx, cat_oof)
+
+    entry: dict[str, Any] = {
+        "iteration": 4,
+        "id": "iter_4_cnn_ensemble",
+        "name": "1D Spectral-Envelope ResNet + Nested OOF Ensemble & Macro-F1 Calibration",
+        "oof_macro_f1": round(summary.nested_oof_macro_f1, 6),
+        "per_class_f1": {k: round(v, 6) for k, v in summary.nested_oof_per_class_f1.items()},
+        "models": {
+            "cnn_resnet": {
+                "oof_macro_f1": round(cnn_f1, 6),
+                "fold_scores": cnn_folds,
+            },
+            "lgbm_grp": {"oof_macro_f1": round(lgbm_f1, 6)},
+            "xgb_grp": {"oof_macro_f1": round(xgb_f1, 6)},
+            "catboost_grp": {"oof_macro_f1": round(cat_f1, 6)},
+            "nested_oof_ensemble_uncalibrated": {
+                "oof_macro_f1": round(summary.nested_oof_uncalibrated_macro_f1, 6),
+            },
+            "nested_oof_ensemble_final": {
+                "oof_macro_f1": round(summary.nested_oof_macro_f1, 6),
+                "full_oof_macro_f1": round(summary.full_oof_macro_f1, 6),
+                "blend_weights": weights_dict,
+                "class_multipliers": mult_dict,
+            },
+        },
+        "submission_path": str(sub_path.name),
+        "runtime_sec": round(elapsed, 2),
+        "notes": (
+            f"Trained 5-fold PyTorch 1D Spectral-Envelope ResNet (OOF={cnn_f1:.4f}) with strict in-fold "
+            f"scaling & label_smoothing=0.03; combined with GBDT suite via nested OOF optimization "
+            f"(weights={weights_dict}, nested uncalibrated={summary.nested_oof_uncalibrated_macro_f1:.4f}, "
+            f"nested calibrated={summary.nested_oof_macro_f1:.4f}); wrote validated 10,000-row submission.csv."
+        ),
+    }
+    _upsert_iteration_report(entry)
+    print(
+        f"[Iter 4] 1D ResNet={cnn_f1:.4f} | Nested OOF Blend={summary.nested_oof_uncalibrated_macro_f1:.4f} "
+        f"-> Calibrated Nested OOF Macro-F1={summary.nested_oof_macro_f1:.4f} ({elapsed:.1f}s)"
     )
     return entry

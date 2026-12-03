@@ -13,7 +13,7 @@ from catboost import CatBoostClassifier
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import f1_score
 
-from hack4hack.config import DEFAULT_BATCH_SIZE, EPS, MACHINE_TYPES, RANDOM_STATE, VALID_LABELS
+from hack4hack.config import ARTIFACTS_DIR, DEFAULT_BATCH_SIZE, EPS, MACHINE_TYPES, RANDOM_STATE, VALID_LABELS
 from hack4hack.cv import GroupStandardScaler
 
 _BASELINE_BANDS: tuple[tuple[int, int], ...] = (
@@ -409,6 +409,7 @@ def run_catboost_cv(
         "auto_class_weights": "Balanced",
         "early_stopping_rounds": 100,
         "thread_count": -1,
+        "train_dir": str(ARTIFACTS_DIR / "catboost_info"),
         "verbose": False,
     }
     if params:

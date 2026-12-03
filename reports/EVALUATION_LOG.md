@@ -11,6 +11,7 @@
 | 1 | `iter_1_baseline` | Baseline (Starter Features + HistGradientBoostingClassifier) | **0.8496** | 0.7996 | 0.9294 | 0.8623 | 0.9315 | 0.7251 |
 | 2 | `iter_2_physics_lgbm` | Physics-Informed Curated Features + Regularized LightGBM | **0.9633** | 0.9444 | 0.9584 | 0.9745 | 0.9626 | 0.9765 |
 | 3 | `iter_3_gbdt_suite` | Fold-Safe Group-Normalized Multi-GBDT Suite (LGBM + XGB + CatBoost) | **0.9637** | 0.9454 | 0.9601 | 0.9743 | 0.9625 | 0.9765 |
+| 4 | `iter_4_cnn_ensemble` | 1D Spectral-Envelope ResNet + Nested OOF Ensemble & Macro-F1 Calibration | **0.9641** | 0.9459 | 0.9599 | 0.9749 | 0.9625 | 0.9770 |
 
 ## Detailed Iteration Notes
 
@@ -34,3 +35,14 @@
   - `xgb_grp`: OOF Macro-F1 = `0.963271`
   - `catboost_grp`: OOF Macro-F1 = `0.962192`
   - `gbdt_equal_blend`: OOF Macro-F1 = `0.963735`
+
+### Iteration 4: 1D Spectral-Envelope ResNet + Nested OOF Ensemble & Macro-F1 Calibration (`iter_4_cnn_ensemble`)
+- **OOF Macro-F1**: `0.964065`
+- **Details**: Trained 5-fold PyTorch 1D Spectral-Envelope ResNet (OOF=0.9483) with strict in-fold scaling & label_smoothing=0.03; combined with GBDT suite via nested OOF optimization (weights={'lgbm_grp': 0.426891, 'xgb_grp': 0.446075, 'catboost_grp': 0.038963, 'cnn_resnet': 0.088071}, nested uncalibrated=0.9639, nested calibrated=0.9641); wrote validated 10,000-row submission.csv.
+- **Models**:
+  - `cnn_resnet`: OOF Macro-F1 = `0.948326`
+  - `lgbm_grp`: OOF Macro-F1 = `0.963401`
+  - `xgb_grp`: OOF Macro-F1 = `0.963271`
+  - `catboost_grp`: OOF Macro-F1 = `0.962192`
+  - `nested_oof_ensemble_uncalibrated`: OOF Macro-F1 = `0.963902`
+  - `nested_oof_ensemble_final`: OOF Macro-F1 = `0.964065`
