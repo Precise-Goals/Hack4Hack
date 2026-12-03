@@ -20,8 +20,17 @@ from hack4hack.config import (
 )
 
 # Precompute periodic Hann window and Butterworth SOS bandpass filters once
+_FFT_PAD_FACTOR: int = 4
+_N_FFT_PAD: int = N_SAMPLES * _FFT_PAD_FACTOR
 _HANN_WIN: np.ndarray = hann(N_SAMPLES, sym=False).astype(np.float32)
 _HANN_AMP_SCALE: float = 2.0 / float(np.sum(_HANN_WIN, dtype=np.float64))
+_HANN_HALF: np.ndarray = hann(N_SAMPLES // 2, sym=False).astype(np.float32)
+_HANN_HALF_SCALE: float = 2.0 / float(np.sum(_HANN_HALF, dtype=np.float64))
+_TIME_GRID: np.ndarray = np.arange(N_SAMPLES, dtype=np.float64) / float(FS)
+_COS_50HZ: np.ndarray = np.cos(2.0 * np.pi * 50.0 * _TIME_GRID)
+_SIN_50HZ: np.ndarray = np.sin(2.0 * np.pi * 50.0 * _TIME_GRID)
+_COS_100HZ: np.ndarray = np.cos(2.0 * np.pi * 100.0 * _TIME_GRID)
+_SIN_100HZ: np.ndarray = np.sin(2.0 * np.pi * 100.0 * _TIME_GRID)
 _SOS_400_1000 = butter(4, [400.0, 1000.0], btype="bandpass", fs=FS, output="sos")
 _SOS_500_900 = butter(4, [500.0, 900.0], btype="bandpass", fs=FS, output="sos")
 _FREQS_1_TO_1024: np.ndarray = np.arange(1, N_SAMPLES // 2 + 1, dtype=np.float64)
@@ -124,6 +133,147 @@ def _compute_envelope_spectrum(
     return env_rms, env_kurt, env_crest, env_amp, env_pwr
 
 
+def _extract_tight_padded_stats(
+    spec4_amp: np.ndarray,
+    f_targets: np.ndarray,
+    tol_hz: float = 0.5,
+    bg_hz: float = 15.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Extract zero-scalloping peak amplitude and local SNR from 4x zero-padded FFT."""
+    n_rows, n_bins = spec4_amp.shape
+    peaks = np.zeros(n_rows, dtype=np.float64)
+    snrs = np.zeros(n_rows, dtype=np.float64)
+    tol_bins = max(1, int(math.ceil(tol_hz * _FFT_PAD_FACTOR)))
+    bg_bins = max(tol_bins + 4, int(math.ceil(bg_hz * _FFT_PAD_FACTOR)))
+
+    for i in range(n_rows):
+        k_center = int(round(float(f_targets[i]) * _FFT_PAD_FACTOR))
+        lo = max(_FFT_PAD_FACTOR, min(n_bins - 1, k_center - tol_bins))
+        hi = max(lo + 1, min(n_bins, k_center + tol_bins + 1))
+        pk = float(np.max(spec4_amp[i, lo:hi]))
+        peaks[i] = pk
+        if pk <= EPS:
+            snrs[i] = 0.0
+            continue
+        bg_lo = max(_FFT_PAD_FACTOR, min(n_bins - 1, k_center - bg_bins))
+        bg_hi = max(bg_lo + 1, min(n_bins, k_center + bg_bins + 1))
+        left = spec4_amp[i, bg_lo:lo] if bg_lo < lo else None
+        right = spec4_amp[i, hi:bg_hi] if hi < bg_hi else None
+        if left is not None and left.size > 0 and right is not None and right.size > 0:
+            bg = np.concatenate((left, right))
+        elif left is not None and left.size > 0:
+            bg = left
+        elif right is not None and right.size > 0:
+            bg = right
+        else:
+            snrs[i] = 0.0
+            continue
+        snrs[i] = pk / (float(np.median(bg)) + EPS)
+    return peaks, snrs
+
+
+def _ls_subtract_tone(sig: np.ndarray, cos_vec: np.ndarray, sin_vec: np.ndarray) -> tuple[np.ndarray, float, float]:
+    """Least-squares project signal onto [cos, sin] basis and return (residual, amp, sin_rms)."""
+    design = np.column_stack((cos_vec, sin_vec))
+    coeffs, _, _, _ = np.linalg.lstsq(design, sig, rcond=None)
+    comp = design @ coeffs
+    res = sig - comp
+    amp = float(math.hypot(float(coeffs[0]), float(coeffs[1])))
+    sin_rms = float(math.sqrt(float(np.mean(comp * comp))))
+    return res, amp, sin_rms
+
+
+def _compute_f1_hat_and_1x_purity(
+    x0: np.ndarray,
+    x0_64: np.ndarray,
+    rms: np.ndarray,
+    f1_chunk: np.ndarray,
+    order_amps: dict[int, np.ndarray],
+    half_snrs: list[np.ndarray],
+    amp_50hz: np.ndarray,
+) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """Compute exact 4x-padded f1_hat, coherent 1X sinusoid purity, split-half stability, and hum removal."""
+    n_rows = len(f1_chunk)
+    spec4_raw = np.fft.rfft(x0 * _HANN_WIN[None, :], n=_N_FFT_PAD, axis=1)
+    spec4_amp = (np.abs(spec4_raw) * _HANN_AMP_SCALE).astype(np.float64, copy=False)
+
+    # Split-half 4x-padded FFT (same 0.25 Hz bin spacing on 1024-sample halves!)
+    spec_h1 = np.abs(np.fft.rfft(x0[:, : N_SAMPLES // 2] * _HANN_HALF[None, :], n=_N_FFT_PAD, axis=1)) * _HANN_HALF_SCALE
+    spec_h2 = np.abs(np.fft.rfft(x0[:, N_SAMPLES // 2 :] * _HANN_HALF[None, :], n=_N_FFT_PAD, axis=1)) * _HANN_HALF_SCALE
+
+    f1_hat = np.empty(n_rows, dtype=np.float64)
+    amp_1x_ls = np.zeros(n_rows, dtype=np.float64)
+    sin_res_rms_ratio = np.zeros(n_rows, dtype=np.float64)
+    res_no1x_rms = np.zeros(n_rows, dtype=np.float64)
+    res_no1x_kurt = np.zeros(n_rows, dtype=np.float64)
+    half_diff_1x = np.zeros(n_rows, dtype=np.float64)
+    half_min_1x_ratio = np.ones(n_rows, dtype=np.float64)
+    non_hum_rms = np.zeros(n_rows, dtype=np.float64)
+
+    n_bins4 = spec4_amp.shape[1]
+    for i in range(n_rows):
+        if rms[i] <= EPS:
+            f1_hat[i] = float(f1_chunk[i])
+            continue
+        lo = max(_FFT_PAD_FACTOR, int(math.floor(0.992 * float(f1_chunk[i]) * _FFT_PAD_FACTOR)))
+        hi = min(n_bins4, int(math.ceil(1.008 * float(f1_chunk[i]) * _FFT_PAD_FACTOR)) + 1)
+        if hi <= lo:
+            hi = min(n_bins4, lo + 1)
+        k_best = lo + int(np.argmax(spec4_amp[i, lo:hi]))
+        f_est = float(k_best) / float(_FFT_PAD_FACTOR)
+        f1_hat[i] = f_est
+
+        a1 = float(spec_h1[i, k_best])
+        a2 = float(spec_h2[i, k_best])
+        half_diff_1x[i] = abs(a1 - a2) / (a1 + a2 + EPS)
+        half_min_1x_ratio[i] = min(a1, a2) / (max(a1, a2) + EPS)
+
+        sig = x0_64[i]
+        c1 = np.cos(2.0 * np.pi * f_est * _TIME_GRID)
+        s1 = np.sin(2.0 * np.pi * f_est * _TIME_GRID)
+        res1, a_ls, sin_r = _ls_subtract_tone(sig, c1, s1)
+        r_rms = float(math.sqrt(float(np.mean(res1 * res1))))
+        amp_1x_ls[i] = a_ls
+        res_no1x_rms[i] = r_rms
+        sin_res_rms_ratio[i] = sin_r / (r_rms + EPS)
+        if r_rms > EPS:
+            m2 = r_rms * r_rms
+            m4 = float(np.mean((res1 * res1) ** 2))
+            res_no1x_kurt[i] = (m4 / (m2 * m2 + 1e-32)) - 3.0
+
+        # Exact 50 Hz + 100 Hz electrical hum removal
+        res_h, _, _ = _ls_subtract_tone(sig, _COS_50HZ, _SIN_50HZ)
+        res_h, _, _ = _ls_subtract_tone(res_h, _COS_100HZ, _SIN_100HZ)
+        non_hum_rms[i] = float(math.sqrt(float(np.mean(res_h * res_h))))
+
+    amp_1x_tight, snr_1x_tight = _extract_tight_padded_stats(spec4_amp, f1_hat, tol_hz=0.5)
+    even_orders_sum = order_amps[2] + order_amps[4] + order_amps[6] + order_amps[8] + order_amps[10]
+    odd_orders_sum = order_amps[3] + order_amps[5] + order_amps[7] + order_amps[9]
+
+    feats = {
+        "f1_hat": f1_hat,
+        "f1_drift_pct": (f1_hat - f1_chunk) / (f1_chunk + EPS),
+        "amp_1x_tight": amp_1x_tight,
+        "snr_1x_tight": snr_1x_tight,
+        "amp_1x_ls": amp_1x_ls,
+        "res_no1x_rms": res_no1x_rms,
+        "sin_res_rms_ratio": sin_res_rms_ratio,
+        "res_no1x_kurtosis": res_no1x_kurt,
+        "half_diff_1x": half_diff_1x,
+        "half_min_1x_ratio": half_min_1x_ratio,
+        "non_hum_rms": non_hum_rms,
+        "amp_1x_vs_50hz": np.where(order_amps[1] > EPS, order_amps[1] / (amp_50hz + EPS), 0.0),
+        "amp_2x_vs_50hz": np.where(order_amps[2] > EPS, order_amps[2] / (amp_50hz + EPS), 0.0),
+        "even_orders_sum": even_orders_sum,
+        "odd_orders_sum": odd_orders_sum,
+        "ratio_even_odd": np.where(even_orders_sum + odd_orders_sum > EPS, even_orders_sum / (odd_orders_sum + EPS), 0.0),
+        "ratio_2x_3x": np.where(order_amps[2] + order_amps[3] > EPS, order_amps[2] / (order_amps[3] + EPS), 0.0),
+        "ratio_1x_2x": np.where(order_amps[1] + order_amps[2] > EPS, order_amps[1] / (order_amps[2] + EPS), 0.0),
+        "max_half_order_snr": np.maximum.reduce(half_snrs),
+    }
+    return feats, f1_hat
+
+
 def _process_chunk(
     x_chunk_f32: np.ndarray,
     f1_chunk: np.ndarray,
@@ -224,6 +374,7 @@ def _process_chunk(
 
     half_orders = ((0.5, "0_5x"), (1.5, "1_5x"), (2.5, "2_5x"), (3.5, "3_5x"))
     half_amps: list[np.ndarray] = []
+    half_snrs: list[np.ndarray] = []
     for mult, label in half_orders:
         need_snr = mult in (0.5, 1.5, 2.5)
         amp_h, _, snr_h = _extract_order_stats(
@@ -233,6 +384,7 @@ def _process_chunk(
         half_amps.append(amp_h)
         if need_snr:
             out[f"snr_{label}"] = snr_h
+            half_snrs.append(snr_h)
 
     sum_2_3x = order_amps[2] + order_amps[3]
     sum_3_10x = sum(order_amps[m] for m in range(3, 11))
@@ -384,6 +536,18 @@ def _process_chunk(
     out["env500_2bsf_amp"] = e500_2bsf_amp
     out["env500_max_bearing_amp"] = np.maximum.reduce([e500_bpfo_amp, e500_bpfi_amp, e500_2bsf_amp])
     out["env500_max_bearing_snr"] = np.maximum.reduce([e500_bpfo_snr, e500_bpfi_snr, e500_2bsf_snr])
+
+    # 5. Exact f1_hat tracking, coherent 1X purity, split-half stability, and hum removal
+    purity_feats, _ = _compute_f1_hat_and_1x_purity(
+        x0=x0,
+        x0_64=x0_64,
+        rms=rms,
+        f1_chunk=f1_chunk,
+        order_amps=order_amps,
+        half_snrs=half_snrs,
+        amp_50hz=amp_50hz,
+    )
+    out.update(purity_feats)
 
     return out
 
