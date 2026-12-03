@@ -6,12 +6,12 @@
 
 ## Progression Summary
 
-| Iter | ID | Name | OOF Macro-F1 | healthy | imbalance | misalignment | bearing_fault | looseness |
-|---:|---|---|---:|---:|---:|---:|---:|---:|
-| 1 | `iter_1_baseline` | Baseline (Starter Features + HistGradientBoostingClassifier) | **0.8496** | 0.7996 | 0.9294 | 0.8623 | 0.9315 | 0.7251 |
-| 2 | `iter_2_physics_lgbm` | Physics-Informed Curated Features + Regularized LightGBM | **0.9633** | 0.9444 | 0.9584 | 0.9745 | 0.9626 | 0.9765 |
-| 3 | `iter_3_gbdt_suite` | Fold-Safe Group-Normalized Multi-GBDT Suite (LGBM + XGB + CatBoost) | **0.9637** | 0.9454 | 0.9601 | 0.9743 | 0.9625 | 0.9765 |
-| 4 | `iter_4_cnn_ensemble` | 1D Spectral-Envelope ResNet + Nested OOF Ensemble & Macro-F1 Calibration | **0.9641** | 0.9459 | 0.9599 | 0.9749 | 0.9625 | 0.9770 |
+| Iter | ID | Name | OOF Macro-F1 | Public LB | healthy | imbalance | misalignment | bearing_fault | looseness |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `iter_1_baseline` | Baseline (Starter Features + HistGradientBoostingClassifier) | **0.8496** | — | 0.7996 | 0.9294 | 0.8623 | 0.9315 | 0.7251 |
+| 2 | `iter_2_physics_lgbm` | Physics-Informed Curated Features + Regularized LightGBM | **0.9633** | — | 0.9444 | 0.9584 | 0.9745 | 0.9626 | 0.9765 |
+| 3 | `iter_3_gbdt_suite` | Fold-Safe Group-Normalized Multi-GBDT Suite (LGBM + XGB + CatBoost) | **0.9637** | — | 0.9454 | 0.9601 | 0.9743 | 0.9625 | 0.9765 |
+| 4 | `iter_4_cnn_ensemble` | 1D Spectral-Envelope ResNet + Nested OOF Ensemble & Macro-F1 Calibration | **0.9641** | **0.9775** | 0.9459 | 0.9599 | 0.9749 | 0.9625 | 0.9770 |
 
 ## Detailed Iteration Notes
 
