@@ -160,3 +160,25 @@ def test_numerical_edge_cases_and_fixed_vocabulary() -> None:
     # Batch-size invariance
     feats_bs1 = extract_features(X_multi, meta_multi, bearings_df, batch_size=1)
     assert np.allclose(feats_bs1.to_numpy(), feats_multi.to_numpy(), atol=1e-6)
+
+
+def test_f1_hat_tach_drift_and_sinusoidal_purity() -> None:
+    """4x-padded f1_hat tracks +0.4% tachometer drift and LS subtraction isolates pure 1X sine."""
+    bearings_df = load_bearings()
+    t = np.arange(N_SAMPLES, dtype=np.float64) / FS
+    rpm = 1800
+    f1_nom = rpm / 60.0  # 30.0 Hz
+    f1_true = f1_nom * 1.004  # 30.12 Hz (+0.4% tach drift)
+
+    rng = np.random.default_rng(7)
+    noise = 0.01 * rng.standard_normal(N_SAMPLES)
+    x_imb = (0.12 * np.sin(2.0 * np.pi * f1_true * t) + noise).astype(np.float32)
+    x_hlth = (0.02 * np.sin(2.0 * np.pi * f1_true * t) + noise).astype(np.float32)
+
+    X = np.vstack([x_imb, x_hlth])
+    meta = _make_meta(n_rows=2, rpm=rpm)
+    feats = extract_features(X, meta, bearings_df, batch_size=2)
+
+    assert abs(float(feats.iloc[0]["f1_hat"]) - f1_true) < 0.25
+    assert float(feats.iloc[0]["sin_res_rms_ratio"]) > 5.0 * float(feats.iloc[1]["sin_res_rms_ratio"])
+    assert float(feats.iloc[0]["half_diff_1x"]) < 0.05
