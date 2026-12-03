@@ -1,0 +1,42 @@
+{
+  "metric": "macro_f1",
+  "n_splits": 5,
+  "random_state": 42,
+  "classes": [
+    "healthy",
+    "imbalance",
+    "misalignment",
+    "bearing_fault",
+    "looseness"
+  ],
+  "iterations": [
+    {
+      "iteration": 1,
+      "id": "iter_1_baseline",
+      "name": "Baseline (Starter Features + HistGradientBoostingClassifier)",
+      "oof_macro_f1": 0.849577,
+      "per_class_f1": {
+        "healthy": 0.799556,
+        "imbalance": 0.929376,
+        "misalignment": 0.86231,
+        "bearing_fault": 0.931495,
+        "looseness": 0.72515
+      },
+      "models": {
+        "baseline_hgb": {
+          "oof_macro_f1": 0.849577,
+          "fold_scores": [
+            0.846289,
+            0.85224,
+            0.849747,
+            0.846563,
+            0.853073
+          ],
+          "n_features": 22
+        }
+      },
+      "runtime_sec": 30.72,
+      "notes": "Starter-style time stats + 5 wide FFT bands + metadata (22 features), 5-fold Stratified CV with HistGradientBoostingClassifier(class_weight='balanced')."
+    }
+  ]
+}
