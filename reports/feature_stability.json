@@ -1,0 +1,136 @@
+{
+  "total_features": 332,
+  "keep_results": {
+    "keep_100pct": 0.9639945911880577,
+    "keep_85pct": 0.9640156415988942,
+    "keep_70pct": 0.9638405869297724
+  },
+  "best_keep_frac": 1.0,
+  "top_25_features": [
+    {
+      "feature": "hres_sin_res_rms_ratio",
+      "mean_gain": 72390.98,
+      "std_gain": 13050.44
+    },
+    {
+      "feature": "frac_2x_total_energy_grp_z",
+      "mean_gain": 63389.66,
+      "std_gain": 7507.98
+    },
+    {
+      "feature": "hz_max_fault_excess",
+      "mean_gain": 53314.02,
+      "std_gain": 1075.52
+    },
+    {
+      "feature": "env_max_h123_snr",
+      "mean_gain": 50185.16,
+      "std_gain": 8787.66
+    },
+    {
+      "feature": "snr_0_5x_grp_z",
+      "mean_gain": 45227.48,
+      "std_gain": 6124.49
+    },
+    {
+      "feature": "wenv_max_bearing_snr",
+      "mean_gain": 41663.18,
+      "std_gain": 11077.83
+    },
+    {
+      "feature": "amp_4x",
+      "mean_gain": 29685.31,
+      "std_gain": 3187.13
+    },
+    {
+      "feature": "frac_2x_total_energy",
+      "mean_gain": 20411.12,
+      "std_gain": 7296.83
+    },
+    {
+      "feature": "hz_sin_res_rms_ratio",
+      "mean_gain": 19091.3,
+      "std_gain": 6257.52
+    },
+    {
+      "feature": "snr_0_5x",
+      "mean_gain": 16088.84,
+      "std_gain": 6899.33
+    },
+    {
+      "feature": "amp_5x",
+      "mean_gain": 14465.66,
+      "std_gain": 1336.1
+    },
+    {
+      "feature": "hz_bearing_vs_1x",
+      "mean_gain": 13716.51,
+      "std_gain": 2039.6
+    },
+    {
+      "feature": "env_max_h123_snr_grp_z",
+      "mean_gain": 10812.44,
+      "std_gain": 8263.93
+    },
+    {
+      "feature": "sin_res_rms_ratio",
+      "mean_gain": 10469.35,
+      "std_gain": 5301.98
+    },
+    {
+      "feature": "hres_amp_2x",
+      "mean_gain": 8435.33,
+      "std_gain": 5217.25
+    },
+    {
+      "feature": "sin_res_rms_ratio_grp_z",
+      "mean_gain": 7568.0,
+      "std_gain": 5430.33
+    },
+    {
+      "feature": "wenv_max_bearing_snr_grp_z",
+      "mean_gain": 7199.28,
+      "std_gain": 6733.63
+    },
+    {
+      "feature": "ratio_3x_1x",
+      "mean_gain": 7155.57,
+      "std_gain": 622.44
+    },
+    {
+      "feature": "amp_6x",
+      "mean_gain": 6371.83,
+      "std_gain": 1286.72
+    },
+    {
+      "feature": "frac_1x_total_energy_grp_z",
+      "mean_gain": 5198.02,
+      "std_gain": 2193.14
+    },
+    {
+      "feature": "spectral_entropy_grp_z",
+      "mean_gain": 5116.87,
+      "std_gain": 478.26
+    },
+    {
+      "feature": "amp_4x_grp_z",
+      "mean_gain": 4953.54,
+      "std_gain": 1319.58
+    },
+    {
+      "feature": "hz_amp_2x",
+      "mean_gain": 4898.17,
+      "std_gain": 2467.14
+    },
+    {
+      "feature": "frac_1x_total_energy",
+      "mean_gain": 3553.9,
+      "std_gain": 1723.27
+    },
+    {
+      "feature": "ratio_high_1x_grp_z",
+      "mean_gain": 2823.09,
+      "std_gain": 608.31
+    }
+  ]
+}
