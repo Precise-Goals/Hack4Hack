@@ -25,6 +25,13 @@ from hack4hack.cv_utils import evaluate_oof_folds, record_v2_iteration
 from hack4hack.data import load_all_raw, load_machines, save_curated_csv
 from hack4hack.features import extract_features
 from hack4hack.models_tabular import compute_metrics, run_lgbm_cv, select_group_norm_columns
+from hack4hack.tuning_optuna import (
+    tune_catboost_staged,
+    tune_lgbm_stage1_2,
+    tune_lgbm_stage3_4,
+    tune_xgb_stage1_2,
+    tune_xgb_stage3_4,
+)
 
 LABEL_TO_IDX: dict[str, int] = {lbl: idx for idx, lbl in enumerate(VALID_LABELS)}
 
@@ -365,6 +372,98 @@ def step_feature_stability() -> None:
     print("Top 8 features:", [(d["feature"], d["mean_gain"]) for d in top_feats[:8]])
 
 
+def _load_optuna_params() -> dict[str, Any]:
+    p_path = REPORTS_DIR / "optuna_params.json"
+    if p_path.is_file():
+        return json.loads(p_path.read_text(encoding="utf-8"))
+    return {}
+
+
+def _save_optuna_params(data: dict[str, Any]) -> None:
+    p_path = REPORTS_DIR / "optuna_params.json"
+    p_path.parent.mkdir(parents=True, exist_ok=True)
+    p_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def step_lgbm_stage1_2() -> None:
+    """PR #11: LightGBM Stage 1 (lr=0.05 early stop) & Stage 2 Optuna capacity tuning (3-seed)."""
+    t0 = time.perf_counter()
+    fold_mats, splits, y_idx, _ = build_fold_feature_cache(n_splits=N_SPLITS)
+    res = tune_lgbm_stage1_2(fold_mats, splits, y_idx, n_trials=14, seeds=(42, 1042, 2042))
+
+    opt_data = _load_optuna_params()
+    opt_data["lgbm_stage1"] = res["stage1"]
+    opt_data["lgbm_stage2"] = res["stage2"]
+    opt_data["lgbm_stage2_best_params"] = res["best_params"]
+    _save_optuna_params(opt_data)
+
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(ARTIFACTS_DIR / "iter14_lgbm_s2_oof.npy", res["oof_probs"].astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter14_lgbm_s2_test.npy", res["test_probs"].astype(np.float32))
+
+    m = record_v2_iteration(
+        iter_id="iter_14_lgbm_stage1_2",
+        name="LightGBM Stage 1 (lr=0.05) + Stage 2 Optuna Capacity (3-seed)",
+        models_dict={
+            "lgbm_stage1": res["stage1"]["oof_macro_f1"],
+            "lgbm_stage2_3seed": res["stage2"]["oof_macro_f1"],
+        },
+        oof_probs=res["oof_probs"],
+        y_true_idx=y_idx,
+        splits=splits,
+        notes=(
+            f"Stage 1 OOF={res['stage1']['oof_macro_f1']:.6f} (iter={res['stage1']['mean_best_iter']:.0f}); "
+            f"Stage 2 Optuna (14 trials, {res['stage2']['n_pruned']} pruned, 3-seed) "
+            f"best={res['stage2']['best_params']} -> OOF={res['stage2']['oof_macro_f1']:.6f} "
+            f"in {time.perf_counter() - t0:.1f}s."
+        ),
+    )
+    print(f"LGBM S1={res['stage1']['oof_macro_f1']:.6f} -> S2(3-seed) OOF={m.oof_macro_f1:.6f}, Fold={m.fold_f1_mean:.6f}+-{m.fold_f1_std:.6f}")
+
+
+def step_lgbm_stage3_4() -> None:
+    """PR #12: LightGBM Stage 3 Optuna regularization (3-seed) & Stage 4 (lr=0.01, 5-seed)."""
+    t0 = time.perf_counter()
+    fold_mats, splits, y_idx, _ = build_fold_feature_cache(n_splits=N_SPLITS)
+    opt_data = _load_optuna_params()
+    s2_params = opt_data["lgbm_stage2_best_params"]
+
+    res = tune_lgbm_stage3_4(
+        fold_mats,
+        splits,
+        y_idx,
+        stage2_params=s2_params,
+        n_trials=14,
+        search_seeds=(42, 1042, 2042),
+        final_seeds=(42, 1042, 2042, 3042, 4042),
+    )
+    opt_data["lgbm_stage3"] = res["stage3"]
+    opt_data["lgbm_stage4"] = res["stage4"]
+    _save_optuna_params(opt_data)
+
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(ARTIFACTS_DIR / "iter15_lgbm_s4_5seed_oof.npy", res["oof_probs"].astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter15_lgbm_s4_5seed_test.npy", res["test_probs"].astype(np.float32))
+
+    m = record_v2_iteration(
+        iter_id="iter_15_lgbm_stage3_4",
+        name="LightGBM Stage 3 Reg Optuna + Stage 4 (lr=0.01, 5-seed)",
+        models_dict={
+            "lgbm_stage3_3seed": res["stage3"]["oof_macro_f1"],
+            "lgbm_stage4_5seed": res["stage4"]["oof_macro_f1"],
+        },
+        oof_probs=res["oof_probs"],
+        y_true_idx=y_idx,
+        splits=splits,
+        notes=(
+            f"Stage 3 reg best={res['stage3']['best_reg_params']} ({res['stage3']['n_pruned']} pruned) -> "
+            f"Stage 4 lr=0.01, 5-seed mean_iter={res['stage4']['mean_best_iter']:.0f}, "
+            f"OOF={res['stage4']['oof_macro_f1']:.6f} in {time.perf_counter() - t0:.1f}s."
+        ),
+    )
+    print(f"LGBM S3={res['stage3']['oof_macro_f1']:.6f} -> S4(5-seed) OOF={m.oof_macro_f1:.6f}, Fold={m.fold_f1_mean:.6f}+-{m.fold_f1_std:.6f}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--step", required=True)
@@ -374,6 +473,8 @@ def main() -> None:
         "healthy_residuals": step_healthy_residuals,
         "noise_reweighting": step_noise_reweighting,
         "feature_stability": step_feature_stability,
+        "lgbm_stage1_2": step_lgbm_stage1_2,
+        "lgbm_stage3_4": step_lgbm_stage3_4,
     }
     if args.step not in steps:
         raise ValueError(f"Unknown step {args.step!r}")
