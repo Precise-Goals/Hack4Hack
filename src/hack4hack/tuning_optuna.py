@@ -18,6 +18,7 @@ from hack4hack.cv_utils import DEFAULT_STD_PENALTY, evaluate_oof_folds
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 warnings.filterwarnings("ignore", message=".*The argument 'eval_set' is deprecated.*")
+warnings.filterwarnings("ignore", message=".*Falling back to prediction using DMatrix.*")
 
 
 def _eval_lgbm_multi_seed(

@@ -110,5 +110,45 @@
     "reg_alpha": 0.5,
     "reg_lambda": 3.0,
     "n_jobs": -1
+  },
+  "xgb_stage3": {
+    "best_reg_params": {
+      "subsample": 0.8891466019459815,
+      "colsample_bytree": 0.545993668135612,
+      "reg_alpha": 0.2664692065151386,
+      "reg_lambda": 0.9381544412682006,
+      "gamma": 0.06974559737719155
+    },
+    "oof_macro_f1": 0.9648200299076114,
+    "fold_std": 0.003956199512626445,
+    "penalized": 0.9642229970162501,
+    "mean_best_iter": 184.1,
+    "n_trials": 10,
+    "n_pruned": 3
+  },
+  "xgb_stage4": {
+    "final_params": {
+      "objective": "multi:softprob",
+      "num_class": 5,
+      "eval_metric": "mlogloss",
+      "tree_method": "hist",
+      "device": "cuda",
+      "n_estimators": 6000,
+      "learning_rate": 0.01,
+      "max_depth": 8,
+      "min_child_weight": 6.842980978186519,
+      "max_bin": 128,
+      "subsample": 0.8891466019459815,
+      "colsample_bytree": 0.545993668135612,
+      "reg_alpha": 0.2664692065151386,
+      "reg_lambda": 0.9381544412682006,
+      "n_jobs": -1,
+      "gamma": 0.06974559737719155
+    },
+    "oof_macro_f1": 0.9646509760580722,
+    "fold_std": 0.0037371865051394632,
+    "penalized": 0.9640886932384436,
+    "mean_best_iter": 954.64,
+    "n_seeds": 5
   }
 }

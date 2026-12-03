@@ -206,6 +206,34 @@
         "xgb_stage2_3seed": 0.964404
       },
       "notes": "Stage 1 OOF=0.964171 (iter=258); Stage 2 Optuna (14 trials, 4 pruned, 3-seed) best={'max_depth': 8, 'min_child_weight': 6.842980978186519, 'max_bin': 128} -> OOF=0.964404 in 2412.6s."
+    },
+    {
+      "id": "iter_17_xgb_stage3_4",
+      "name": "XGBoost CUDA Stage 3 Reg Optuna + Stage 4 (lr=0.01, 5-seed)",
+      "oof_macro_f1": 0.964651,
+      "fold_f1_mean": 0.964649,
+      "fold_f1_std": 0.003737,
+      "penalized_score": 0.964089,
+      "fold_scores": [
+        0.957469,
+        0.967651,
+        0.966982,
+        0.9666,
+        0.964544
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.946573,
+        "imbalance": 0.958365,
+        "misalignment": 0.974511,
+        "bearing_fault": 0.967796,
+        "looseness": 0.976011
+      },
+      "models": {
+        "xgb_stage3_3seed": 0.96482,
+        "xgb_stage4_5seed": 0.964651
+      },
+      "notes": "Stage 3 reg best={'subsample': 0.8891466019459815, 'colsample_bytree': 0.545993668135612, 'reg_alpha': 0.2664692065151386, 'reg_lambda': 0.9381544412682006, 'gamma': 0.06974559737719155} (3 pruned) -> Stage 4 lr=0.01, 5-seed mean_iter=955, OOF=0.964651 in 1853.8s."
     }
   ]
 }
