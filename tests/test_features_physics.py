@@ -179,6 +179,32 @@ def test_f1_hat_tach_drift_and_sinusoidal_purity() -> None:
     meta = _make_meta(n_rows=2, rpm=rpm)
     feats = extract_features(X, meta, bearings_df, batch_size=2)
 
-    assert abs(float(feats.iloc[0]["f1_hat"]) - f1_true) < 0.25
+    assert abs(float(feats.iloc[0]["f1_hat"]) - f1_true) < 0.05
     assert float(feats.iloc[0]["sin_res_rms_ratio"]) > 5.0 * float(feats.iloc[1]["sin_res_rms_ratio"])
     assert float(feats.iloc[0]["half_diff_1x"]) < 0.05
+
+
+def test_whitened_and_kurtogram_bearing_recovery() -> None:
+    """Whitened envelope and 3-band kurtogram isolate weak bearing knocks masked by strong tones."""
+    bearings_df = load_bearings()
+    t = np.arange(N_SAMPLES, dtype=np.float64) / FS
+    rpm = 1800
+    f1 = rpm / 60.0
+    bpfo_order = float(bearings_df.loc[bearings_df["bearing_model"] == "6205", "bpfo_order"].iloc[0])
+    f_bpfo = bpfo_order * f1
+    rng = np.random.default_rng(19)
+    noise = 0.01 * rng.standard_normal(N_SAMPLES)
+    # Strong masking tone at 450 Hz (e.g. blade pass / structural tone) + weak impulses at 820 Hz
+    masking_tone = 0.20 * np.sin(2.0 * np.pi * 450.0 * t)
+    x_hlth = (0.04 * np.sin(2.0 * np.pi * f1 * t) + masking_tone + noise).astype(np.float32)
+    x_brg = x_hlth.copy()
+    for k in range(int(np.floor(f_bpfo))):
+        t_k = k / f_bpfo
+        m = t >= t_k
+        dt = t[m] - t_k
+        x_brg[m] += (0.12 * np.exp(-240.0 * dt) * np.sin(2.0 * np.pi * 820.0 * dt)).astype(np.float32)
+
+    feats = extract_features(np.vstack([x_brg, x_hlth]), _make_meta(2, rpm=rpm), bearings_df, batch_size=2)
+    assert float(feats.iloc[0]["wenv_bpfo_snr"]) > 1.3 * float(feats.iloc[1]["wenv_bpfo_snr"])
+    assert float(feats.iloc[0]["env750_max_snr"]) > 5.0 * float(feats.iloc[1]["env750_max_snr"])
+    assert float(feats.iloc[0]["env_bpfo_h123_snr"]) > 2.5 * float(feats.iloc[1]["env_bpfo_h123_snr"])

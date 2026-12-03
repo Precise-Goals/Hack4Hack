@@ -7,6 +7,7 @@ from typing import Iterable
 
 import numpy as np
 import pandas as pd
+from scipy.ndimage import median_filter
 from scipy.signal import butter, hilbert, sosfiltfilt
 from scipy.signal.windows import hann
 
@@ -33,6 +34,9 @@ _COS_100HZ: np.ndarray = np.cos(2.0 * np.pi * 100.0 * _TIME_GRID)
 _SIN_100HZ: np.ndarray = np.sin(2.0 * np.pi * 100.0 * _TIME_GRID)
 _SOS_400_1000 = butter(4, [400.0, 1000.0], btype="bandpass", fs=FS, output="sos")
 _SOS_500_900 = butter(4, [500.0, 900.0], btype="bandpass", fs=FS, output="sos")
+_SOS_250_500 = butter(4, [250.0, 500.0], btype="bandpass", fs=FS, output="sos")
+_SOS_500_750 = butter(4, [500.0, 750.0], btype="bandpass", fs=FS, output="sos")
+_SOS_750_980 = butter(4, [750.0, 980.0], btype="bandpass", fs=FS, output="sos")
 _FREQS_1_TO_1024: np.ndarray = np.arange(1, N_SAMPLES // 2 + 1, dtype=np.float64)
 
 _WIDE_BANDS: tuple[tuple[str, int, int], ...] = (
@@ -220,7 +224,16 @@ def _compute_f1_hat_and_1x_purity(
         if hi <= lo:
             hi = min(n_bins4, lo + 1)
         k_best = lo + int(np.argmax(spec4_amp[i, lo:hi]))
-        f_est = float(k_best) / float(_FFT_PAD_FACTOR)
+        if 1 <= k_best < n_bins4 - 1:
+            a_l = math.log(float(spec4_amp[i, k_best - 1]) + EPS)
+            a_c = math.log(float(spec4_amp[i, k_best]) + EPS)
+            a_r = math.log(float(spec4_amp[i, k_best + 1]) + EPS)
+            denom = a_l - 2.0 * a_c + a_r
+            delta = 0.5 * (a_l - a_r) / denom if abs(denom) > 1e-12 else 0.0
+            delta = max(-0.5, min(0.5, delta))
+        else:
+            delta = 0.0
+        f_est = (float(k_best) + delta) / float(_FFT_PAD_FACTOR)
         f1_hat[i] = f_est
 
         a1 = float(spec_h1[i, k_best])
@@ -272,6 +285,124 @@ def _compute_f1_hat_and_1x_purity(
         "max_half_order_snr": np.maximum.reduce(half_snrs),
     }
     return feats, f1_hat
+
+
+def _compute_padded_env_spec(x_sig: np.ndarray, sos: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute bandpass Hilbert envelope kurtosis, crest, and 4x zero-padded FFT amplitude."""
+    x_bp = sosfiltfilt(sos, x_sig, axis=1).astype(np.float32, copy=False)
+    env_raw = np.abs(hilbert(x_bp, axis=1)).astype(np.float32, copy=False)
+    env = env_raw - np.mean(env_raw, axis=1, keepdims=True)
+    env_rms = np.sqrt(np.mean(env.astype(np.float64) ** 2, axis=1))
+    _, env_kurt = _safe_skew_kurtosis(env, env_rms)
+    env_peak = np.max(np.abs(env), axis=1).astype(np.float64)
+    env_crest = np.where(env_rms > EPS, env_peak / (env_rms + EPS), 0.0)
+    env4_raw = np.fft.rfft(env * _HANN_WIN[None, :], n=_N_FFT_PAD, axis=1)
+    env4_amp = (np.abs(env4_raw) * _HANN_AMP_SCALE).astype(np.float64, copy=False)
+    return env_kurt, env_crest, env4_amp
+
+
+def _extract_harmonic_sum_snr(
+    spec4_amp: np.ndarray,
+    f_targets: np.ndarray,
+    max_harmonics: int = 3,
+    tol_hz: float = 0.5,
+) -> np.ndarray:
+    """Sum tight-window local SNRs across 1x..max_harmonics multiples below Nyquist."""
+    total_snr = np.zeros(len(f_targets), dtype=np.float64)
+    nyq_limit = float(FS) * 0.495
+    for h in range(1, max_harmonics + 1):
+        fh = float(h) * f_targets
+        valid = fh < nyq_limit
+        if np.any(valid):
+            _, snr_h = _extract_tight_padded_stats(spec4_amp, np.minimum(fh, nyq_limit), tol_hz=tol_hz)
+            total_snr += np.where(valid, snr_h, 0.0)
+    return total_snr
+
+
+def _compute_whitened_and_kurtogram_bearing_features(
+    x0: np.ndarray,
+    rms: np.ndarray,
+    f1_chunk: np.ndarray,
+    f1_hat: np.ndarray,
+    bpfo_hz: np.ndarray,
+    bpfi_hz: np.ndarray,
+    two_bsf_hz: np.ndarray,
+    ftf_hz: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """Compute f1_hat-tracked 4x envelope harmonics, spectral whitening, and 3-band kurtogram stats."""
+    out: dict[str, np.ndarray] = {}
+    scale = np.where(f1_chunk > EPS, f1_hat / (f1_chunk + EPS), 1.0)
+    bpfo_hat = bpfo_hz * scale
+    bpfi_hat = bpfi_hz * scale
+    two_bsf_hat = two_bsf_hz * scale
+    ftf_hat = ftf_hz * scale
+
+    # 4x-padded [400, 1000] Hz envelope tight SNRs, h123 harmonic sums, and sideband SNRs
+    _, _, e4_amp = _compute_padded_env_spec(x0, _SOS_400_1000)
+    _, out["env_bpfo_tight_snr"] = _extract_tight_padded_stats(e4_amp, bpfo_hat, tol_hz=0.5)
+    _, out["env_bpfi_tight_snr"] = _extract_tight_padded_stats(e4_amp, bpfi_hat, tol_hz=0.5)
+    _, out["env_2bsf_tight_snr"] = _extract_tight_padded_stats(e4_amp, two_bsf_hat, tol_hz=0.5)
+
+    h123_bpfo = _extract_harmonic_sum_snr(e4_amp, bpfo_hat, max_harmonics=3)
+    h123_bpfi = _extract_harmonic_sum_snr(e4_amp, bpfi_hat, max_harmonics=3)
+    h123_2bsf = _extract_harmonic_sum_snr(e4_amp, two_bsf_hat, max_harmonics=3)
+    out["env_bpfo_h123_snr"] = h123_bpfo
+    out["env_bpfi_h123_snr"] = h123_bpfi
+    out["env_2bsf_h123_snr"] = h123_2bsf
+    out["env_max_h123_snr"] = np.maximum.reduce([h123_bpfo, h123_bpfi, h123_2bsf])
+
+    _, sb_bpfi_m = _extract_tight_padded_stats(e4_amp, np.maximum(1.0, bpfi_hat - f1_hat), tol_hz=0.6)
+    _, sb_bpfi_p = _extract_tight_padded_stats(e4_amp, bpfi_hat + f1_hat, tol_hz=0.6)
+    _, sb_2bsf_m = _extract_tight_padded_stats(e4_amp, np.maximum(1.0, two_bsf_hat - ftf_hat), tol_hz=0.6)
+    _, sb_2bsf_p = _extract_tight_padded_stats(e4_amp, two_bsf_hat + ftf_hat, tol_hz=0.6)
+    out["env_bpfi_sb_snr"] = np.maximum(sb_bpfi_m, sb_bpfi_p)
+    out["env_2bsf_sb_snr"] = np.maximum(sb_2bsf_m, sb_2bsf_p)
+
+    # Spectrally-whitened [400, 1000] Hz envelope (row-wise wide median equalization)
+    F_raw = np.fft.rfft(x0, axis=1)
+    mag = np.abs(F_raw)
+    smooth_mag = median_filter(mag, size=(1, 61)) + 1e-6
+    F_white = F_raw / smooth_mag
+    F_white[rms <= EPS, :] = 0.0
+    x_white = np.fft.irfft(F_white, n=N_SAMPLES, axis=1).astype(np.float32)
+
+    w_kurt, w_crest, w4_amp = _compute_padded_env_spec(x_white, _SOS_400_1000)
+    _, w_bpfo_snr = _extract_tight_padded_stats(w4_amp, bpfo_hat, tol_hz=0.5)
+    _, w_bpfi_snr = _extract_tight_padded_stats(w4_amp, bpfi_hat, tol_hz=0.5)
+    _, w_2bsf_snr = _extract_tight_padded_stats(w4_amp, two_bsf_hat, tol_hz=0.5)
+    wh_bpfo = _extract_harmonic_sum_snr(w4_amp, bpfo_hat, max_harmonics=3)
+    wh_bpfi = _extract_harmonic_sum_snr(w4_amp, bpfi_hat, max_harmonics=3)
+    wh_2bsf = _extract_harmonic_sum_snr(w4_amp, two_bsf_hat, max_harmonics=3)
+
+    out["wenv_kurtosis"] = w_kurt
+    out["wenv_crest"] = w_crest
+    out["wenv_bpfo_snr"] = w_bpfo_snr
+    out["wenv_bpfi_snr"] = w_bpfi_snr
+    out["wenv_2bsf_snr"] = w_2bsf_snr
+    out["wenv_max_bearing_snr"] = np.maximum.reduce([w_bpfo_snr, w_bpfi_snr, w_2bsf_snr])
+    out["wenv_max_h123_snr"] = np.maximum.reduce([wh_bpfo, wh_bpfi, wh_2bsf])
+
+    # 3-band kurtogram envelopes: [250, 500], [500, 750], [750, 980] Hz
+    sub_kurts: list[np.ndarray] = []
+    sub_snrs: list[np.ndarray] = []
+    for b_name, sos_b in (
+        ("env250", _SOS_250_500),
+        ("env500_750", _SOS_500_750),
+        ("env750", _SOS_750_980),
+    ):
+        bkurt, _, b4_amp = _compute_padded_env_spec(x0, sos_b)
+        _, s_bpfo = _extract_tight_padded_stats(b4_amp, bpfo_hat, tol_hz=0.5)
+        _, s_bpfi = _extract_tight_padded_stats(b4_amp, bpfi_hat, tol_hz=0.5)
+        _, s_2bsf = _extract_tight_padded_stats(b4_amp, two_bsf_hat, tol_hz=0.5)
+        bmax_snr = np.maximum.reduce([s_bpfo, s_bpfi, s_2bsf])
+        out[f"{b_name}_kurt"] = bkurt
+        out[f"{b_name}_max_snr"] = bmax_snr
+        sub_kurts.append(bkurt)
+        sub_snrs.append(bmax_snr)
+
+    out["max_subband_env_kurt"] = np.maximum.reduce(sub_kurts)
+    out["max_subband_bearing_snr"] = np.maximum.reduce(sub_snrs)
+    return out
 
 
 def _process_chunk(
@@ -538,7 +669,7 @@ def _process_chunk(
     out["env500_max_bearing_snr"] = np.maximum.reduce([e500_bpfo_snr, e500_bpfi_snr, e500_2bsf_snr])
 
     # 5. Exact f1_hat tracking, coherent 1X purity, split-half stability, and hum removal
-    purity_feats, _ = _compute_f1_hat_and_1x_purity(
+    purity_feats, f1_hat = _compute_f1_hat_and_1x_purity(
         x0=x0,
         x0_64=x0_64,
         rms=rms,
@@ -548,6 +679,19 @@ def _process_chunk(
         amp_50hz=amp_50hz,
     )
     out.update(purity_feats)
+
+    # 6. Spectrally-whitened envelope, 4x bearing harmonic sums, and 3-band kurtogram
+    bearing_v2_feats = _compute_whitened_and_kurtogram_bearing_features(
+        x0=x0,
+        rms=rms,
+        f1_chunk=f1_chunk,
+        f1_hat=f1_hat,
+        bpfo_hz=bpfo_hz,
+        bpfi_hz=bpfi_hz,
+        two_bsf_hz=two_bsf_hz,
+        ftf_hz=ftf_hz,
+    )
+    out.update(bearing_v2_feats)
 
     return out
 
