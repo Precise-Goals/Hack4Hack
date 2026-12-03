@@ -37,6 +37,38 @@
       },
       "runtime_sec": 30.72,
       "notes": "Starter-style time stats + 5 wide FFT bands + metadata (22 features), 5-fold Stratified CV with HistGradientBoostingClassifier(class_weight='balanced')."
+    },
+    {
+      "iteration": 2,
+      "id": "iter_2_physics_lgbm",
+      "name": "Physics-Informed Curated Features + Regularized LightGBM",
+      "oof_macro_f1": 0.963291,
+      "per_class_f1": {
+        "healthy": 0.944412,
+        "imbalance": 0.958381,
+        "misalignment": 0.974532,
+        "bearing_fault": 0.962603,
+        "looseness": 0.976526
+      },
+      "models": {
+        "physics_lgbm": {
+          "oof_macro_f1": 0.963291,
+          "fold_scores": [
+            0.954011,
+            0.966563,
+            0.966419,
+            0.965855,
+            0.963587
+          ],
+          "n_features": 129
+        }
+      },
+      "curated_csv_sizes_mib": {
+        "train": 21.28,
+        "test": 10.54
+      },
+      "runtime_sec": 63.77,
+      "notes": "Generated 129 physics DSP + Hilbert envelope + metadata features (train=21.28 MiB, test=10.54 MiB); trained regularized LGBMClassifier (min_child_samples=35, reg_alpha=0.5, reg_lambda=2.0, early_stopping=80)."
     }
   ]
 }

@@ -9,6 +9,7 @@
 | Iter | ID | Name | OOF Macro-F1 | healthy | imbalance | misalignment | bearing_fault | looseness |
 |---:|---|---|---:|---:|---:|---:|---:|---:|
 | 1 | `iter_1_baseline` | Baseline (Starter Features + HistGradientBoostingClassifier) | **0.8496** | 0.7996 | 0.9294 | 0.8623 | 0.9315 | 0.7251 |
+| 2 | `iter_2_physics_lgbm` | Physics-Informed Curated Features + Regularized LightGBM | **0.9633** | 0.9444 | 0.9584 | 0.9745 | 0.9626 | 0.9765 |
 
 ## Detailed Iteration Notes
 
@@ -17,3 +18,9 @@
 - **Details**: Starter-style time stats + 5 wide FFT bands + metadata (22 features), 5-fold Stratified CV with HistGradientBoostingClassifier(class_weight='balanced').
 - **Models**:
   - `baseline_hgb`: OOF Macro-F1 = `0.849577`
+
+### Iteration 2: Physics-Informed Curated Features + Regularized LightGBM (`iter_2_physics_lgbm`)
+- **OOF Macro-F1**: `0.963291`
+- **Details**: Generated 129 physics DSP + Hilbert envelope + metadata features (train=21.28 MiB, test=10.54 MiB); trained regularized LGBMClassifier (min_child_samples=35, reg_alpha=0.5, reg_lambda=2.0, early_stopping=80).
+- **Models**:
+  - `physics_lgbm`: OOF Macro-F1 = `0.963291`
