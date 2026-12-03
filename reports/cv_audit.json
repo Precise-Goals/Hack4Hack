@@ -1,0 +1,172 @@
+{
+  "adversarial_validation": {
+    "oof_auc": 0.50242853,
+    "fold_aucs": [
+      0.4915505,
+      0.49117249999999996,
+      0.5092235,
+      0.5069353750000001,
+      0.513316875
+    ],
+    "fold_auc_std": 0.009274356523163775,
+    "top_drift_features": [
+      {
+        "feature": "age_years",
+        "gain_importance": 81.0
+      },
+      {
+        "feature": "env_ftf_snr",
+        "gain_importance": 81.0
+      },
+      {
+        "feature": "env_2bsf_snr",
+        "gain_importance": 75.6
+      },
+      {
+        "feature": "env_bpfi_snr",
+        "gain_importance": 70.2
+      },
+      {
+        "feature": "dist_50hz_min",
+        "gain_importance": 68.8
+      },
+      {
+        "feature": "temperature_c",
+        "gain_importance": 67.6
+      },
+      {
+        "feature": "temp_per_load",
+        "gain_importance": 64.8
+      },
+      {
+        "feature": "env_bpfo_snr",
+        "gain_importance": 62.6
+      },
+      {
+        "feature": "snr_100hz",
+        "gain_importance": 62.2
+      },
+      {
+        "feature": "snr_1_5x",
+        "gain_importance": 61.6
+      }
+    ]
+  },
+  "stratified_5fold": {
+    "n_splits": 5,
+    "max_class_proportion_diff": 0.00020000000000003348,
+    "fold_counts": [
+      {
+        "healthy": 1164,
+        "imbalance": 789,
+        "misalignment": 711,
+        "bearing_fault": 735,
+        "looseness": 601
+      },
+      {
+        "healthy": 1164,
+        "imbalance": 789,
+        "misalignment": 711,
+        "bearing_fault": 735,
+        "looseness": 601
+      },
+      {
+        "healthy": 1164,
+        "imbalance": 789,
+        "misalignment": 711,
+        "bearing_fault": 735,
+        "looseness": 601
+      },
+      {
+        "healthy": 1165,
+        "imbalance": 789,
+        "misalignment": 710,
+        "bearing_fault": 735,
+        "looseness": 601
+      },
+      {
+        "healthy": 1164,
+        "imbalance": 789,
+        "misalignment": 710,
+        "bearing_fault": 735,
+        "looseness": 602
+      }
+    ]
+  },
+  "stratified_10fold": {
+    "n_splits": 10,
+    "max_class_proportion_diff": 0.00045000000000000595,
+    "fold_counts": [
+      {
+        "healthy": 582,
+        "imbalance": 394,
+        "misalignment": 356,
+        "bearing_fault": 368,
+        "looseness": 300
+      },
+      {
+        "healthy": 582,
+        "imbalance": 394,
+        "misalignment": 356,
+        "bearing_fault": 368,
+        "looseness": 300
+      },
+      {
+        "healthy": 582,
+        "imbalance": 394,
+        "misalignment": 356,
+        "bearing_fault": 368,
+        "looseness": 300
+      },
+      {
+        "healthy": 583,
+        "imbalance": 395,
+        "misalignment": 355,
+        "bearing_fault": 367,
+        "looseness": 300
+      },
+      {
+        "healthy": 582,
+        "imbalance": 395,
+        "misalignment": 355,
+        "bearing_fault": 367,
+        "looseness": 301
+      },
+      {
+        "healthy": 582,
+        "imbalance": 395,
+        "misalignment": 355,
+        "bearing_fault": 367,
+        "looseness": 301
+      },
+      {
+        "healthy": 582,
+        "imbalance": 395,
+        "misalignment": 355,
+        "bearing_fault": 367,
+        "looseness": 301
+      },
+      {
+        "healthy": 582,
+        "imbalance": 395,
+        "misalignment": 355,
+        "bearing_fault": 367,
+        "looseness": 301
+      },
+      {
+        "healthy": 582,
+        "imbalance": 394,
+        "misalignment": 355,
+        "bearing_fault": 368,
+        "looseness": 301
+      },
+      {
+        "healthy": 582,
+        "imbalance": 394,
+        "misalignment": 355,
+        "bearing_fault": 368,
+        "looseness": 301
+      }
+    ]
+  }
+}
