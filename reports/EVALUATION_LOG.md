@@ -52,6 +52,8 @@
 | ID | Name | OOF Macro-F1 | Fold Mean ± Std | Penalized | healthy | imbalance | misalignment | bearing_fault | looseness |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `iter_10_curated_csv_v2_bench` | DSP V2 Curated Features (172 cols) + Baseline LightGBM | **0.9637** | 0.9637 ± 0.0050 | 0.9630 | 0.9448 | 0.9570 | 0.9740 | 0.9663 | 0.9765 |
+| `iter_11_healthy_residuals` | In-Fold HealthyBaselineResiduals + GroupStandardScaler + LightGBM | **0.9642** | 0.9642 ± 0.0039 | 0.9636 | 0.9458 | 0.9590 | 0.9743 | 0.9672 | 0.9747 |
 
 ### V2 Iteration Notes
 - **`iter_10_curated_csv_v2_bench`** (DSP V2 Curated Features (172 cols) + Baseline LightGBM): OOF=`0.963702`, Regenerated 172-feature curated CSVs in 192.8s; OOF=0.963702 vs V1 iter_2_physics_lgbm=0.963291.
+- **`iter_11_healthy_residuals`** (In-Fold HealthyBaselineResiduals + GroupStandardScaler + LightGBM): OOF=`0.964189`, Added strictly in-fold HealthyBaselineResidualTransformer (11 target residuals + z-scores) + 136 GroupStandardScaler features in 70.0s.
