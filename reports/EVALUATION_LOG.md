@@ -1,0 +1,48 @@
+# Factory Doctor — 5-Fold Stratified CV Evaluation Log
+
+- **Metric**: `macro_f1` (5-class equal-weighted Macro-F1)
+- **CV Strategy**: `StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`
+- **Classes**: `healthy`, `imbalance`, `misalignment`, `bearing_fault`, `looseness`
+
+## Progression Summary
+
+| Iter | ID | Name | OOF Macro-F1 | healthy | imbalance | misalignment | bearing_fault | looseness |
+|---:|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | `iter_1_baseline` | Baseline (Starter Features + HistGradientBoostingClassifier) | **0.8496** | 0.7996 | 0.9294 | 0.8623 | 0.9315 | 0.7251 |
+| 2 | `iter_2_physics_lgbm` | Physics-Informed Curated Features + Regularized LightGBM | **0.9633** | 0.9444 | 0.9584 | 0.9745 | 0.9626 | 0.9765 |
+| 3 | `iter_3_gbdt_suite` | Fold-Safe Group-Normalized Multi-GBDT Suite (LGBM + XGB + CatBoost) | **0.9637** | 0.9454 | 0.9601 | 0.9743 | 0.9625 | 0.9765 |
+| 4 | `iter_4_cnn_ensemble` | 1D Spectral-Envelope ResNet + Nested OOF Ensemble & Macro-F1 Calibration | **0.9641** | 0.9459 | 0.9599 | 0.9749 | 0.9625 | 0.9770 |
+
+## Detailed Iteration Notes
+
+### Iteration 1: Baseline (Starter Features + HistGradientBoostingClassifier) (`iter_1_baseline`)
+- **OOF Macro-F1**: `0.849577`
+- **Details**: Starter-style time stats + 5 wide FFT bands + metadata (22 features), 5-fold Stratified CV with HistGradientBoostingClassifier(class_weight='balanced').
+- **Models**:
+  - `baseline_hgb`: OOF Macro-F1 = `0.849577`
+
+### Iteration 2: Physics-Informed Curated Features + Regularized LightGBM (`iter_2_physics_lgbm`)
+- **OOF Macro-F1**: `0.963291`
+- **Details**: Generated 129 physics DSP + Hilbert envelope + metadata features (train=21.28 MiB, test=10.54 MiB); trained regularized LGBMClassifier (min_child_samples=35, reg_alpha=0.5, reg_lambda=2.0, early_stopping=80).
+- **Models**:
+  - `physics_lgbm`: OOF Macro-F1 = `0.963291`
+
+### Iteration 3: Fold-Safe Group-Normalized Multi-GBDT Suite (LGBM + XGB + CatBoost) (`iter_3_gbdt_suite`)
+- **OOF Macro-F1**: `0.963735`
+- **Details**: Added strictly in-fold GroupStandardScaler(machine_type, sensor_mount) on 96 physics features (225 total features); OOF Macro-F1: LGBM=0.9634, XGB=0.9633, CatBoost=0.9622, Blend=0.9637.
+- **Models**:
+  - `lgbm_grp`: OOF Macro-F1 = `0.963401`
+  - `xgb_grp`: OOF Macro-F1 = `0.963271`
+  - `catboost_grp`: OOF Macro-F1 = `0.962192`
+  - `gbdt_equal_blend`: OOF Macro-F1 = `0.963735`
+
+### Iteration 4: 1D Spectral-Envelope ResNet + Nested OOF Ensemble & Macro-F1 Calibration (`iter_4_cnn_ensemble`)
+- **OOF Macro-F1**: `0.964065`
+- **Details**: Trained 5-fold PyTorch 1D Spectral-Envelope ResNet (OOF=0.9483) with strict in-fold scaling & label_smoothing=0.03; combined with GBDT suite via nested OOF optimization (weights={'lgbm_grp': 0.426891, 'xgb_grp': 0.446075, 'catboost_grp': 0.038963, 'cnn_resnet': 0.088071}, nested uncalibrated=0.9639, nested calibrated=0.9641); wrote validated 10,000-row submission.csv.
+- **Models**:
+  - `cnn_resnet`: OOF Macro-F1 = `0.948326`
+  - `lgbm_grp`: OOF Macro-F1 = `0.963401`
+  - `xgb_grp`: OOF Macro-F1 = `0.963271`
+  - `catboost_grp`: OOF Macro-F1 = `0.962192`
+  - `nested_oof_ensemble_uncalibrated`: OOF Macro-F1 = `0.963902`
+  - `nested_oof_ensemble_final`: OOF Macro-F1 = `0.964065`

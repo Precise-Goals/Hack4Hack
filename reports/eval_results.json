@@ -1,0 +1,183 @@
+{
+  "metric": "macro_f1",
+  "n_splits": 5,
+  "random_state": 42,
+  "classes": [
+    "healthy",
+    "imbalance",
+    "misalignment",
+    "bearing_fault",
+    "looseness"
+  ],
+  "iterations": [
+    {
+      "iteration": 1,
+      "id": "iter_1_baseline",
+      "name": "Baseline (Starter Features + HistGradientBoostingClassifier)",
+      "oof_macro_f1": 0.849577,
+      "per_class_f1": {
+        "healthy": 0.799556,
+        "imbalance": 0.929376,
+        "misalignment": 0.86231,
+        "bearing_fault": 0.931495,
+        "looseness": 0.72515
+      },
+      "models": {
+        "baseline_hgb": {
+          "oof_macro_f1": 0.849577,
+          "fold_scores": [
+            0.846289,
+            0.85224,
+            0.849747,
+            0.846563,
+            0.853073
+          ],
+          "n_features": 22
+        }
+      },
+      "runtime_sec": 30.72,
+      "notes": "Starter-style time stats + 5 wide FFT bands + metadata (22 features), 5-fold Stratified CV with HistGradientBoostingClassifier(class_weight='balanced')."
+    },
+    {
+      "iteration": 2,
+      "id": "iter_2_physics_lgbm",
+      "name": "Physics-Informed Curated Features + Regularized LightGBM",
+      "oof_macro_f1": 0.963291,
+      "per_class_f1": {
+        "healthy": 0.944412,
+        "imbalance": 0.958381,
+        "misalignment": 0.974532,
+        "bearing_fault": 0.962603,
+        "looseness": 0.976526
+      },
+      "models": {
+        "physics_lgbm": {
+          "oof_macro_f1": 0.963291,
+          "fold_scores": [
+            0.954011,
+            0.966563,
+            0.966419,
+            0.965855,
+            0.963587
+          ],
+          "n_features": 129
+        }
+      },
+      "curated_csv_sizes_mib": {
+        "train": 21.28,
+        "test": 10.54
+      },
+      "runtime_sec": 63.77,
+      "notes": "Generated 129 physics DSP + Hilbert envelope + metadata features (train=21.28 MiB, test=10.54 MiB); trained regularized LGBMClassifier (min_child_samples=35, reg_alpha=0.5, reg_lambda=2.0, early_stopping=80)."
+    },
+    {
+      "iteration": 3,
+      "id": "iter_3_gbdt_suite",
+      "name": "Fold-Safe Group-Normalized Multi-GBDT Suite (LGBM + XGB + CatBoost)",
+      "oof_macro_f1": 0.963735,
+      "per_class_f1": {
+        "healthy": 0.945369,
+        "imbalance": 0.960051,
+        "misalignment": 0.974258,
+        "bearing_fault": 0.962479,
+        "looseness": 0.976518
+      },
+      "models": {
+        "lgbm_grp": {
+          "oof_macro_f1": 0.963401,
+          "fold_scores": [
+            0.955069,
+            0.966656,
+            0.966425,
+            0.964909,
+            0.963919
+          ],
+          "n_features": 225
+        },
+        "xgb_grp": {
+          "oof_macro_f1": 0.963271,
+          "fold_scores": [
+            0.955131,
+            0.967039,
+            0.964922,
+            0.965123,
+            0.964115
+          ],
+          "n_features": 225
+        },
+        "catboost_grp": {
+          "oof_macro_f1": 0.962192,
+          "fold_scores": [
+            0.954263,
+            0.965563,
+            0.967148,
+            0.964337,
+            0.959634
+          ],
+          "n_features": 225
+        },
+        "gbdt_equal_blend": {
+          "oof_macro_f1": 0.963735,
+          "weights": {
+            "lgbm_grp": 0.3333,
+            "xgb_grp": 0.3333,
+            "catboost_grp": 0.3333
+          }
+        }
+      },
+      "runtime_sec": 1248.08,
+      "notes": "Added strictly in-fold GroupStandardScaler(machine_type, sensor_mount) on 96 physics features (225 total features); OOF Macro-F1: LGBM=0.9634, XGB=0.9633, CatBoost=0.9622, Blend=0.9637."
+    },
+    {
+      "iteration": 4,
+      "id": "iter_4_cnn_ensemble",
+      "name": "1D Spectral-Envelope ResNet + Nested OOF Ensemble & Macro-F1 Calibration",
+      "oof_macro_f1": 0.964065,
+      "per_class_f1": {
+        "healthy": 0.945941,
+        "imbalance": 0.959878,
+        "misalignment": 0.974923,
+        "bearing_fault": 0.962542,
+        "looseness": 0.97704
+      },
+      "models": {
+        "cnn_resnet": {
+          "oof_macro_f1": 0.948326,
+          "fold_scores": []
+        },
+        "lgbm_grp": {
+          "oof_macro_f1": 0.963401
+        },
+        "xgb_grp": {
+          "oof_macro_f1": 0.963271
+        },
+        "catboost_grp": {
+          "oof_macro_f1": 0.962192
+        },
+        "nested_oof_ensemble_uncalibrated": {
+          "oof_macro_f1": 0.963902
+        },
+        "nested_oof_ensemble_final": {
+          "oof_macro_f1": 0.964065,
+          "full_oof_macro_f1": 0.964557,
+          "blend_weights": {
+            "lgbm_grp": 0.426891,
+            "xgb_grp": 0.446075,
+            "catboost_grp": 0.038963,
+            "cnn_resnet": 0.088071
+          },
+          "class_multipliers": {
+            "healthy": 0.947867,
+            "imbalance": 1.196682,
+            "misalignment": 0.900474,
+            "bearing_fault": 0.912322,
+            "looseness": 1.042654
+          }
+        }
+      },
+      "submission_path": "submission.csv",
+      "runtime_sec": 22.34,
+      "notes": "Trained 5-fold PyTorch 1D Spectral-Envelope ResNet (OOF=0.9483) with strict in-fold scaling & label_smoothing=0.03; combined with GBDT suite via nested OOF optimization (weights={'lgbm_grp': 0.426891, 'xgb_grp': 0.446075, 'catboost_grp': 0.038963, 'cnn_resnet': 0.088071}, nested uncalibrated=0.9639, nested calibrated=0.9641); wrote validated 10,000-row submission.csv."
+    }
+  ]
+}
