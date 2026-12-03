@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
@@ -238,3 +239,53 @@ class HealthyBaselineResidualTransformer:
         if excess_parts:
             out["hz_max_fault_excess"] = np.maximum.reduce(excess_parts)
         return pd.DataFrame(out, index=X_df.index)
+
+
+def compute_infold_noise_weights(
+    X_tr: np.ndarray,
+    y_tr: np.ndarray,
+    n_classes: int = 5,
+    inner_splits: int = 3,
+    downweight_val: float = 0.15,
+    p_true_thresh: float = 0.03,
+    p_max_thresh: float = 0.90,
+    random_state: int = RANDOM_STATE,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Identify likely mislabeled training-fold samples via inner CV without touching val/test.
+
+    Returns ``(sample_weights, inner_oof_probs)`` computed strictly within ``(X_tr, y_tr)``.
+    """
+    skf = StratifiedKFold(n_splits=inner_splits, shuffle=True, random_state=random_state)
+    inner_oof = np.zeros((len(y_tr), n_classes), dtype=np.float64)
+    min_child = min(40, max(5, len(y_tr) // (n_classes * 4)))
+    for k, (itr, iva) in enumerate(skf.split(X_tr, y_tr)):
+        clf = lgb.LGBMClassifier(
+            objective="multiclass",
+            num_class=n_classes,
+            n_estimators=400,
+            learning_rate=0.05,
+            num_leaves=31,
+            min_child_samples=min_child,
+            subsample=0.8,
+            subsample_freq=1,
+            colsample_bytree=0.8,
+            reg_alpha=1.0,
+            reg_lambda=3.0,
+            class_weight="balanced",
+            random_state=random_state + k,
+            n_jobs=-1,
+            verbose=-1,
+        )
+        clf.fit(
+            X_tr[itr],
+            y_tr[itr],
+            eval_set=[(X_tr[iva], y_tr[iva])],
+            callbacks=[lgb.early_stopping(stopping_rounds=40, verbose=False)],
+        )
+        inner_oof[iva] = clf.predict_proba(X_tr[iva])
+
+    p_true = inner_oof[np.arange(len(y_tr)), y_tr]
+    p_max = np.max(inner_oof, axis=1)
+    noisy_mask = (p_true < p_true_thresh) & (p_max > p_max_thresh)
+    weights = np.where(noisy_mask, float(downweight_val), 1.0).astype(np.float64)
+    return weights, inner_oof

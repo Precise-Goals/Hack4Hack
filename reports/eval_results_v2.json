@@ -65,6 +65,34 @@
         "v2_healthy_res_lgbm": 0.964189
       },
       "notes": "Added strictly in-fold HealthyBaselineResidualTransformer (11 target residuals + z-scores) + 136 GroupStandardScaler features in 70.0s."
+    },
+    {
+      "id": "iter_12_noise_reweighting",
+      "name": "In-Fold Confident-Learning Noise Reweighting (dw=0.25)",
+      "oof_macro_f1": 0.963669,
+      "fold_f1_mean": 0.963664,
+      "fold_f1_std": 0.00409,
+      "penalized_score": 0.96305,
+      "fold_scores": [
+        0.9558,
+        0.967114,
+        0.966549,
+        0.964883,
+        0.963973
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.944981,
+        "imbalance": 0.958876,
+        "misalignment": 0.973955,
+        "bearing_fault": 0.966551,
+        "looseness": 0.97398
+      },
+      "models": {
+        "lgbm_dw_0.25": 0.963669,
+        "lgbm_dw_0.1": 0.963668
+      },
+      "notes": "Tested in-fold inner-CV downweight=0.25 on ~1% high-confidence mislabeled training rows; OOF logloss 0.15332 -> 0.15590 in 554.5s."
     }
   ]
 }
