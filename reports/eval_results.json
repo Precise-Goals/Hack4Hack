@@ -69,6 +69,64 @@
       },
       "runtime_sec": 63.77,
       "notes": "Generated 129 physics DSP + Hilbert envelope + metadata features (train=21.28 MiB, test=10.54 MiB); trained regularized LGBMClassifier (min_child_samples=35, reg_alpha=0.5, reg_lambda=2.0, early_stopping=80)."
+    },
+    {
+      "iteration": 3,
+      "id": "iter_3_gbdt_suite",
+      "name": "Fold-Safe Group-Normalized Multi-GBDT Suite (LGBM + XGB + CatBoost)",
+      "oof_macro_f1": 0.963735,
+      "per_class_f1": {
+        "healthy": 0.945369,
+        "imbalance": 0.960051,
+        "misalignment": 0.974258,
+        "bearing_fault": 0.962479,
+        "looseness": 0.976518
+      },
+      "models": {
+        "lgbm_grp": {
+          "oof_macro_f1": 0.963401,
+          "fold_scores": [
+            0.955069,
+            0.966656,
+            0.966425,
+            0.964909,
+            0.963919
+          ],
+          "n_features": 225
+        },
+        "xgb_grp": {
+          "oof_macro_f1": 0.963271,
+          "fold_scores": [
+            0.955131,
+            0.967039,
+            0.964922,
+            0.965123,
+            0.964115
+          ],
+          "n_features": 225
+        },
+        "catboost_grp": {
+          "oof_macro_f1": 0.962192,
+          "fold_scores": [
+            0.954263,
+            0.965563,
+            0.967148,
+            0.964337,
+            0.959634
+          ],
+          "n_features": 225
+        },
+        "gbdt_equal_blend": {
+          "oof_macro_f1": 0.963735,
+          "weights": {
+            "lgbm_grp": 0.3333,
+            "xgb_grp": 0.3333,
+            "catboost_grp": 0.3333
+          }
+        }
+      },
+      "runtime_sec": 1248.08,
+      "notes": "Added strictly in-fold GroupStandardScaler(machine_type, sensor_mount) on 96 physics features (225 total features); OOF Macro-F1: LGBM=0.9634, XGB=0.9633, CatBoost=0.9622, Blend=0.9637."
     }
   ]
 }
