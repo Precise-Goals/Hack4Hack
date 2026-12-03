@@ -551,7 +551,7 @@ def step_catboost_staged() -> None:
         fold_mats,
         splits,
         y_idx,
-        n_trials=8,
+        n_trials=10,
         search_seeds=(42, 1042),
         final_seeds=(42, 1042, 2042, 3042, 4042),
     )

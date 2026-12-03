@@ -150,5 +150,31 @@
     "penalized": 0.9640886932384436,
     "mean_best_iter": 954.64,
     "n_seeds": 5
+  },
+  "catboost_stage1": {
+    "oof_macro_f1": 0.9618353471820644,
+    "fold_std": 0.003800922497154766,
+    "penalized": 0.9612643944097483
+  },
+  "catboost_best_params": {
+    "loss_function": "MultiClass",
+    "eval_metric": "MultiClass",
+    "iterations": 4500,
+    "learning_rate": 0.02,
+    "depth": 5,
+    "l2_leaf_reg": 3.7456435607998344,
+    "bootstrap_type": "Bernoulli",
+    "subsample": 0.9078878215775226,
+    "random_strength": 0.8364831124076819,
+    "auto_class_weights": "Balanced",
+    "early_stopping_rounds": 140,
+    "task_type": "GPU",
+    "verbose": false
+  },
+  "catboost_stage4": {
+    "oof_macro_f1": 0.9628190283774014,
+    "fold_std": 0.004087703217922459,
+    "penalized": 0.9622059733802417,
+    "n_seeds": 5
   }
 }
