@@ -150,6 +150,34 @@
         "lgbm_stage2_3seed": 0.96402
       },
       "notes": "Stage 1 OOF=0.963887 (iter=99); Stage 2 Optuna (14 trials, 8 pruned, 3-seed) best={'max_depth': 8, 'num_leaves': 46, 'min_child_samples': 61} -> OOF=0.964020 in 1143.7s."
+    },
+    {
+      "id": "iter_15_lgbm_stage3_4",
+      "name": "LightGBM Stage 3 Reg Optuna + Stage 4 (lr=0.01, 5-seed)",
+      "oof_macro_f1": 0.96435,
+      "fold_f1_mean": 0.964346,
+      "fold_f1_std": 0.00421,
+      "penalized_score": 0.963715,
+      "fold_scores": [
+        0.956468,
+        0.967193,
+        0.968208,
+        0.966126,
+        0.963736
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.946005,
+        "imbalance": 0.958243,
+        "misalignment": 0.974828,
+        "bearing_fault": 0.967679,
+        "looseness": 0.974996
+      },
+      "models": {
+        "lgbm_stage3_3seed": 0.964306,
+        "lgbm_stage4_5seed": 0.96435
+      },
+      "notes": "Stage 3 reg best={'subsample': 0.7256156074562002, 'colsample_bytree': 0.9310837707021247, 'reg_alpha': 0.014421778475846699, 'reg_lambda': 0.6552478369348512, 'min_split_gain': 0.04682462131664506} (9 pruned) -> Stage 4 lr=0.01, 5-seed mean_iter=512, OOF=0.964350 in 1832.9s."
     }
   ]
 }
