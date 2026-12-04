@@ -27,6 +27,11 @@ from hack4hack.features import extract_features
 from hack4hack.models_mlp import run_tabular_resmlp_cv
 from hack4hack.models_resnet_v2 import build_order_tracked_tensors, run_order_resnet_cv
 from hack4hack.models_tabular import compute_metrics, run_lgbm_cv, select_group_norm_columns
+from hack4hack.stacking_v2 import (
+    benchmark_postprocessing_nested_cv,
+    load_v2_model_predictions,
+    run_nested_level2_comparison,
+)
 from hack4hack.tuning_optuna import (
     _eval_lgbm_multi_seed,
     _eval_xgb_multi_seed,
@@ -697,6 +702,41 @@ def step_10fold_gbdt() -> None:
     print(f"10-Fold XGB={xgb10_f1:.6f}, LGBM={lgb10_f1:.6f}, Blend OOF={m.oof_macro_f1:.6f}, Fold={m.fold_f1_mean:.6f}+-{m.fold_f1_std:.6f}")
 
 
+def step_level2_stacker() -> None:
+    """PR #20: Level-2 Meta-Stacker comparison across 7 diverse V2 models inside Nested CV."""
+    train_meta = load_machines("train")
+    y_idx = train_meta["label"].map(LABEL_TO_IDX).to_numpy(dtype=np.int64)
+    splits = get_cv_splits(y_idx, n_splits=N_SPLITS, random_state=RANDOM_STATE)
+    names, oofs, tests = load_v2_model_predictions()
+
+    res = run_nested_level2_comparison(names, oofs, tests, y_idx, splits)
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(ARTIFACTS_DIR / "iter23_level2_stack_oof.npy", res["best_oof"].astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter23_level2_stack_test.npy", res["best_test"].astype(np.float32))
+
+    opt_data = _load_optuna_params()
+    opt_data["level2_stacker"] = {
+        "best_method": res["best_method"],
+        "method_scores": res["method_scores"],
+        "method_penalized": res["method_penalized"],
+        "weights": res["best_weights"],
+    }
+    _save_optuna_params(opt_data)
+
+    m = record_v2_iteration(
+        iter_id="iter_23_level2_stacker",
+        name=f"Level-2 Stacker ({res['best_method']} across 7 V2 models)",
+        models_dict=res["method_scores"],
+        oof_probs=res["best_oof"],
+        y_true_idx=y_idx,
+        splits=splits,
+        notes=f"Nested-CV comparison: {res['method_scores']}; weights={res['best_weights']}.",
+    )
+    print(f"Level-2 Best={res['best_method']} OOF={m.oof_macro_f1:.6f}, Fold={m.fold_f1_mean:.6f}+-{m.fold_f1_std:.6f}")
+    print("Weights:", res["best_weights"])
+    print("Per-class F1:", {k: round(v, 5) for k, v in m.per_class_f1.items()})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--step", required=True)
@@ -714,6 +754,7 @@ def main() -> None:
         "tabular_resmlp": step_tabular_resmlp,
         "order_tracked_resnet": step_order_tracked_resnet,
         "tenfold_gbdt": step_10fold_gbdt,
+        "level2_stacker": step_level2_stacker,
     }
     if args.step not in steps:
         raise ValueError(f"Unknown step {args.step!r}")
