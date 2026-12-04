@@ -364,7 +364,7 @@
         0.968914,
         0.966138
       ],
-      "public_lb": null,
+      "public_lb": 0.9828,
       "per_class_f1": {
         "healthy": 0.950809,
         "imbalance": 0.959672,
@@ -393,7 +393,7 @@
         0.968914,
         0.966138
       ],
-      "public_lb": null,
+      "public_lb": 0.9828,
       "per_class_f1": {
         "healthy": 0.950809,
         "imbalance": 0.959672,

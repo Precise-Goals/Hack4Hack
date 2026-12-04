@@ -84,6 +84,6 @@
 
 ## V2 Final Release Summary (`PR #2`–`PR #25`)
 - **Final V2 Ensemble**: Nested-CV `LogisticRegression(C=0.25)` meta-stacker across 7 diverse V2 models (`lgbm_5fold_5seed`, `xgb_5fold_5seed`, `catboost_5fold_5seed`, `tabular_resmlp_5seed`, `order_resnet_3seed`, `xgb_10fold_3seed`, `lgbm_10fold_3seed`).
-- **OOF Macro-F1 Progression**: `0.964065` (V1 Ensemble, Public LB `0.9775`) → **`0.967320`** (V2 Nested OOF, Fold `0.967317 ± 0.003515`, `+0.003255` gain).
+- **OOF Macro-F1 Progression**: `0.964065` (V1 Ensemble, Public LB `0.9775`) → **`0.967320`** (V2 Nested OOF, Fold `0.967317 ± 0.003515`, `+0.003255` gain; **Public LB `0.9828`**, `+0.0053` / `-23.6%` public test error).
 - **Error Reduction (`reports/error_audit_v2.json`)**: Total OOF errors `774 → 704`; genuine hard errors (`p_true >= 0.05`) **`466 → 386` (`-17.2%`)**; `motor_base` error `5.46% → 4.84%`.
 - **Verification**: `23/23` `pytest` tests PASS; `submission.csv` (`10,000` rows, `129` predictions updated vs V1) verified.
