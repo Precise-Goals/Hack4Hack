@@ -81,3 +81,9 @@
 - **`iter_22_10fold_extra_gbdt`** (10-Fold High-Coverage Tuned XGBoost + LightGBM (3-Seed Each)): OOF=`0.964755`, 90% train/fold coverage: XGB10 OOF=0.964633 (std=0.004447), LGBM10 OOF=0.964556 (std=0.004460) in 2523.9s.
 - **`iter_23_level2_stacker`** (Level-2 Stacker (logistic_meta_stack across 7 V2 models)): OOF=`0.967320`, Nested-CV comparison: {'linear_prob_blend': 0.9664800121568848, 'log_prob_blend': 0.966684336327219, 'logistic_meta_stack': 0.9673201257535929}; weights={'lgbm_5fold_5seed': 0.142857, 'xgb_5fold_5seed': 0.142857, 'catboost_5fold_5seed': 0.142857, 'tabular_resmlp_5seed': 0.142857, 'order_resnet_3seed': 0.142857, 'xgb_10fold_3seed': 0.142857, 'lgbm_10fold_3seed': 0.142857}.
 - **`iter_24_postproc_nelder_mead`** (Nested-CV Macro-F1 Post-Processing (uncalibrated)): OOF=`0.967320`, Nested-CV scores={'uncalibrated': 0.9673201257535929, 'coordinate_ascent': 0.9670493439245151, 'nelder_mead': 0.9673201257535929}; multipliers={'healthy': 1.0, 'imbalance': 1.0, 'misalignment': 1.0, 'bearing_fault': 1.0, 'looseness': 1.0}.
+
+## V2 Final Release Summary (`PR #2`–`PR #25`)
+- **Final V2 Ensemble**: Nested-CV `LogisticRegression(C=0.25)` meta-stacker across 7 diverse V2 models (`lgbm_5fold_5seed`, `xgb_5fold_5seed`, `catboost_5fold_5seed`, `tabular_resmlp_5seed`, `order_resnet_3seed`, `xgb_10fold_3seed`, `lgbm_10fold_3seed`).
+- **OOF Macro-F1 Progression**: `0.964065` (V1 Ensemble, Public LB `0.9775`) → **`0.967320`** (V2 Nested OOF, Fold `0.967317 ± 0.003515`, `+0.003255` gain).
+- **Error Reduction (`reports/error_audit_v2.json`)**: Total OOF errors `774 → 704`; genuine hard errors (`p_true >= 0.05`) **`466 → 386` (`-17.2%`)**; `motor_base` error `5.46% → 4.84%`.
+- **Verification**: `23/23` `pytest` tests PASS; `submission.csv` (`10,000` rows, `129` predictions updated vs V1) verified.
