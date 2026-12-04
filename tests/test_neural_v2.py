@@ -83,3 +83,38 @@ def test_order_tracked_tensors_alignment_and_resnet_smoke() -> None:
         torch.zeros((2, 16), dtype=torch.float32),
     )
     assert logits.shape == (2, 5)
+
+
+def test_stacking_v2_and_nelder_mead_nested_cv() -> None:
+    """Verify Level-2 stacking comparison and Nelder-Mead post-processing invariants."""
+    from hack4hack.stacking_v2 import (
+        benchmark_postprocessing_nested_cv,
+        optimize_multipliers_nelder_mead,
+        run_nested_level2_comparison,
+    )
+
+    rng = np.random.default_rng(99)
+    n_classes = len(VALID_LABELS)
+    y = np.tile(np.arange(n_classes), 30)
+    splits = get_cv_splits(y, n_splits=5, random_state=42)
+
+    def _mk_probs(noise: float) -> np.ndarray:
+        p = np.full((len(y), n_classes), 0.04, dtype=np.float64)
+        p[np.arange(len(y)), y] = 0.84
+        p += rng.uniform(0.0, noise, size=p.shape)
+        return p / p.sum(axis=1, keepdims=True)
+
+    oofs = [_mk_probs(0.08), _mk_probs(0.10)]
+    tests = [_mk_probs(0.08)[:40], _mk_probs(0.10)[:40]]
+    res = run_nested_level2_comparison(["m1", "m2"], oofs, tests, y, splits)
+    assert res["best_method"] in {"linear_prob_blend", "log_prob_blend", "logistic_meta_stack"}
+    assert np.allclose(res["best_oof"].sum(axis=1), 1.0, atol=1e-5)
+    assert np.allclose(res["best_test"].sum(axis=1), 1.0, atol=1e-5)
+
+    w_nm = optimize_multipliers_nelder_mead(res["best_oof"], y)
+    assert w_nm.shape == (n_classes,)
+    assert np.isclose(np.mean(w_nm), 1.0, atol=1e-5)
+
+    pp = benchmark_postprocessing_nested_cv(res["best_oof"], y, splits)
+    assert pp["best_postproc"] in {"uncalibrated", "coordinate_ascent", "nelder_mead"}
+    assert 0.9 <= pp["best_nested_f1"] <= 1.0
