@@ -176,5 +176,27 @@
     "fold_std": 0.004087703217922459,
     "penalized": 0.9622059733802417,
     "n_seeds": 5
+  },
+  "level2_stacker": {
+    "best_method": "logistic_meta_stack",
+    "method_scores": {
+      "linear_prob_blend": 0.9664800121568848,
+      "log_prob_blend": 0.966684336327219,
+      "logistic_meta_stack": 0.9673201257535929
+    },
+    "method_penalized": {
+      "linear_prob_blend": 0.9659179069894371,
+      "log_prob_blend": 0.9661025671585972,
+      "logistic_meta_stack": 0.9667895728370252
+    },
+    "weights": {
+      "lgbm_5fold_5seed": 0.142857,
+      "xgb_5fold_5seed": 0.142857,
+      "catboost_5fold_5seed": 0.142857,
+      "tabular_resmlp_5seed": 0.142857,
+      "order_resnet_3seed": 0.142857,
+      "xgb_10fold_3seed": 0.142857,
+      "lgbm_10fold_3seed": 0.142857
+    }
   }
 }

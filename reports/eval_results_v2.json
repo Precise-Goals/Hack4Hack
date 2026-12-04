@@ -349,6 +349,35 @@
         "lgbm_10fold_3seed": 0.964556
       },
       "notes": "90% train/fold coverage: XGB10 OOF=0.964633 (std=0.004447), LGBM10 OOF=0.964556 (std=0.004460) in 2523.9s."
+    },
+    {
+      "id": "iter_23_level2_stacker",
+      "name": "Level-2 Stacker (logistic_meta_stack across 7 V2 models)",
+      "oof_macro_f1": 0.96732,
+      "fold_f1_mean": 0.967317,
+      "fold_f1_std": 0.003515,
+      "penalized_score": 0.96679,
+      "fold_scores": [
+        0.960974,
+        0.970103,
+        0.970455,
+        0.968914,
+        0.966138
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.950809,
+        "imbalance": 0.959672,
+        "misalignment": 0.975899,
+        "bearing_fault": 0.967911,
+        "looseness": 0.98231
+      },
+      "models": {
+        "linear_prob_blend": 0.96648,
+        "log_prob_blend": 0.966684,
+        "logistic_meta_stack": 0.96732
+      },
+      "notes": "Nested-CV comparison: {'linear_prob_blend': 0.9664800121568848, 'log_prob_blend': 0.966684336327219, 'logistic_meta_stack': 0.9673201257535929}; weights={'lgbm_5fold_5seed': 0.142857, 'xgb_5fold_5seed': 0.142857, 'catboost_5fold_5seed': 0.142857, 'tabular_resmlp_5seed': 0.142857, 'order_resnet_3seed': 0.142857, 'xgb_10fold_3seed': 0.142857, 'lgbm_10fold_3seed': 0.142857}."
     }
   ]
 }

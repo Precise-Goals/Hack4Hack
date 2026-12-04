@@ -63,6 +63,7 @@
 | `iter_19_tabular_resmlp` | TabularResMLP (Quantile-Normal + 5-Seed GPU) | **0.9619** | 0.9619 ± 0.0035 | 0.9614 | 0.9412 | 0.9561 | 0.9695 | 0.9673 | 0.9756 |
 | `iter_21_order_resnet_train` | OrderTrackedResNet1D (10-ch Order Spectra + Waveform + Residuals, 3-Seed) | **0.9631** | 0.9631 ± 0.0033 | 0.9626 | 0.9431 | 0.9514 | 0.9697 | 0.9683 | 0.9830 |
 | `iter_22_10fold_extra_gbdt` | 10-Fold High-Coverage Tuned XGBoost + LightGBM (3-Seed Each) | **0.9648** | 0.9647 ± 0.0043 | 0.9641 | 0.9467 | 0.9597 | 0.9743 | 0.9677 | 0.9755 |
+| `iter_23_level2_stacker` | Level-2 Stacker (logistic_meta_stack across 7 V2 models) | **0.9673** | 0.9673 ± 0.0035 | 0.9668 | 0.9508 | 0.9597 | 0.9759 | 0.9679 | 0.9823 |
 
 ### V2 Iteration Notes
 - **`iter_10_curated_csv_v2_bench`** (DSP V2 Curated Features (172 cols) + Baseline LightGBM): OOF=`0.963702`, Regenerated 172-feature curated CSVs in 192.8s; OOF=0.963702 vs V1 iter_2_physics_lgbm=0.963291.
@@ -77,3 +78,4 @@
 - **`iter_19_tabular_resmlp`** (TabularResMLP (Quantile-Normal + 5-Seed GPU)): OOF=`0.961933`, 5-seed TabularResMLP (hidden=256, SiLU, LayerNorm, label_smoothing=0.03) in 433.7s.
 - **`iter_21_order_resnet_train`** (OrderTrackedResNet1D (10-ch Order Spectra + Waveform + Residuals, 3-Seed)): OOF=`0.963080`, 3-seed OrderTrackedResNet1D (22 epochs, AMP GTX 1650) reached OOF=0.963080 (vs V1 CNN 0.948326) in 7556.4s.
 - **`iter_22_10fold_extra_gbdt`** (10-Fold High-Coverage Tuned XGBoost + LightGBM (3-Seed Each)): OOF=`0.964755`, 90% train/fold coverage: XGB10 OOF=0.964633 (std=0.004447), LGBM10 OOF=0.964556 (std=0.004460) in 2523.9s.
+- **`iter_23_level2_stacker`** (Level-2 Stacker (logistic_meta_stack across 7 V2 models)): OOF=`0.967320`, Nested-CV comparison: {'linear_prob_blend': 0.9664800121568848, 'log_prob_blend': 0.966684336327219, 'logistic_meta_stack': 0.9673201257535929}; weights={'lgbm_5fold_5seed': 0.142857, 'xgb_5fold_5seed': 0.142857, 'catboost_5fold_5seed': 0.142857, 'tabular_resmlp_5seed': 0.142857, 'order_resnet_3seed': 0.142857, 'xgb_10fold_3seed': 0.142857, 'lgbm_10fold_3seed': 0.142857}.
