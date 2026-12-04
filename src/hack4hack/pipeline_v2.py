@@ -18,11 +18,12 @@ from hack4hack.config import (
     N_SPLITS,
     RANDOM_STATE,
     REPORTS_DIR,
+    SUBMISSION_FILE,
     VALID_LABELS,
 )
 from hack4hack.cv import GroupStandardScaler, HealthyBaselineResidualTransformer, get_cv_splits
 from hack4hack.cv_utils import evaluate_oof_folds, record_v2_iteration
-from hack4hack.data import load_all_raw, load_machines, save_curated_csv
+from hack4hack.data import load_all_raw, load_machines, load_sample_submission, save_curated_csv
 from hack4hack.features import extract_features
 from hack4hack.models_mlp import run_tabular_resmlp_cv
 from hack4hack.models_resnet_v2 import build_order_tracked_tensors, run_order_resnet_cv
@@ -821,6 +822,26 @@ def step_error_slice_audit() -> None:
     print("Machine type error rates:", audit["error_by_machine_type"])
 
 
+def step_export_final_submission() -> None:
+    """PR #23: Lock V2 stacked ensemble, export submission.csv, and audit class distribution."""
+    test_meta = load_machines("test")
+    sample_sub = load_sample_submission()
+    assert (test_meta["id"].to_numpy() == sample_sub["id"].to_numpy()).all()
+
+    prev_sub = pd.read_csv(SUBMISSION_FILE)
+    test_probs = np.load(ARTIFACTS_DIR / "iter24_postproc_test.npy")
+    pred_idx = np.argmax(test_probs, axis=1)
+    pred_labels = [VALID_LABELS[int(i)] for i in pred_idx]
+
+    sub_df = pd.DataFrame({"id": test_meta["id"].astype(str), "label": pred_labels})
+    sub_df.to_csv(SUBMISSION_FILE, index=False, lineterminator="\n")
+
+    changed = int((prev_sub["label"].astype(str) != sub_df["label"].astype(str)).sum())
+    counts = sub_df["label"].value_counts().to_dict()
+    print(f"Exported V2 submission.csv ({len(sub_df)} rows); changed predictions vs V1: {changed} / {len(sub_df)}")
+    print("V2 test class counts:", {k: int(counts.get(k, 0)) for k in VALID_LABELS})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--step", required=True)
@@ -841,6 +862,7 @@ def main() -> None:
         "level2_stacker": step_level2_stacker,
         "postproc_nelder_mead": step_postproc_nelder_mead,
         "error_slice_audit": step_error_slice_audit,
+        "export_submission": step_export_final_submission,
     }
     if args.step not in steps:
         raise ValueError(f"Unknown step {args.step!r}")
