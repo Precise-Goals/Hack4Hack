@@ -316,6 +316,39 @@
         "order_tracked_resnet_3seed": 0.96308
       },
       "notes": "3-seed OrderTrackedResNet1D (22 epochs, AMP GTX 1650) reached OOF=0.963080 (vs V1 CNN 0.948326) in 7556.4s."
+    },
+    {
+      "id": "iter_22_10fold_extra_gbdt",
+      "name": "10-Fold High-Coverage Tuned XGBoost + LightGBM (3-Seed Each)",
+      "oof_macro_f1": 0.964755,
+      "fold_f1_mean": 0.964748,
+      "fold_f1_std": 0.004323,
+      "penalized_score": 0.9641,
+      "fold_scores": [
+        0.96245,
+        0.953634,
+        0.967734,
+        0.967421,
+        0.969509,
+        0.96549,
+        0.966322,
+        0.968237,
+        0.96366,
+        0.963028
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.946696,
+        "imbalance": 0.959663,
+        "misalignment": 0.974258,
+        "bearing_fault": 0.96767,
+        "looseness": 0.975487
+      },
+      "models": {
+        "xgb_10fold_3seed": 0.964633,
+        "lgbm_10fold_3seed": 0.964556
+      },
+      "notes": "90% train/fold coverage: XGB10 OOF=0.964633 (std=0.004447), LGBM10 OOF=0.964556 (std=0.004460) in 2523.9s."
     }
   ]
 }
