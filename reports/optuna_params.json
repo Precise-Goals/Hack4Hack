@@ -198,5 +198,21 @@
       "xgb_10fold_3seed": 0.142857,
       "lgbm_10fold_3seed": 0.142857
     }
+  },
+  "postproc_v2": {
+    "best_postproc": "uncalibrated",
+    "best_nested_f1": 0.9673201257535929,
+    "scores": {
+      "uncalibrated": 0.9673201257535929,
+      "coordinate_ascent": 0.9670493439245151,
+      "nelder_mead": 0.9673201257535929
+    },
+    "class_multipliers": {
+      "healthy": 1.0,
+      "imbalance": 1.0,
+      "misalignment": 1.0,
+      "bearing_fault": 1.0,
+      "looseness": 1.0
+    }
   }
 }

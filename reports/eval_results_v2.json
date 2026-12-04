@@ -378,6 +378,35 @@
         "logistic_meta_stack": 0.96732
       },
       "notes": "Nested-CV comparison: {'linear_prob_blend': 0.9664800121568848, 'log_prob_blend': 0.966684336327219, 'logistic_meta_stack': 0.9673201257535929}; weights={'lgbm_5fold_5seed': 0.142857, 'xgb_5fold_5seed': 0.142857, 'catboost_5fold_5seed': 0.142857, 'tabular_resmlp_5seed': 0.142857, 'order_resnet_3seed': 0.142857, 'xgb_10fold_3seed': 0.142857, 'lgbm_10fold_3seed': 0.142857}."
+    },
+    {
+      "id": "iter_24_postproc_nelder_mead",
+      "name": "Nested-CV Macro-F1 Post-Processing (uncalibrated)",
+      "oof_macro_f1": 0.96732,
+      "fold_f1_mean": 0.967317,
+      "fold_f1_std": 0.003515,
+      "penalized_score": 0.96679,
+      "fold_scores": [
+        0.960974,
+        0.970103,
+        0.970455,
+        0.968914,
+        0.966138
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.950809,
+        "imbalance": 0.959672,
+        "misalignment": 0.975899,
+        "bearing_fault": 0.967911,
+        "looseness": 0.98231
+      },
+      "models": {
+        "uncalibrated": 0.96732,
+        "coordinate_ascent": 0.967049,
+        "nelder_mead": 0.96732
+      },
+      "notes": "Nested-CV scores={'uncalibrated': 0.9673201257535929, 'coordinate_ascent': 0.9670493439245151, 'nelder_mead': 0.9673201257535929}; multipliers={'healthy': 1.0, 'imbalance': 1.0, 'misalignment': 1.0, 'bearing_fault': 1.0, 'looseness': 1.0}."
     }
   ]
 }
