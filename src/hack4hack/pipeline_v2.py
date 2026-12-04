@@ -24,6 +24,7 @@ from hack4hack.cv import GroupStandardScaler, HealthyBaselineResidualTransformer
 from hack4hack.cv_utils import evaluate_oof_folds, record_v2_iteration
 from hack4hack.data import load_all_raw, load_machines, save_curated_csv
 from hack4hack.features import extract_features
+from hack4hack.models_mlp import run_tabular_resmlp_cv
 from hack4hack.models_tabular import compute_metrics, run_lgbm_cv, select_group_norm_columns
 from hack4hack.tuning_optuna import (
     tune_catboost_staged,
@@ -583,6 +584,38 @@ def step_catboost_staged() -> None:
     print(f"CatBoost S1={res['stage1']['oof_macro_f1']:.6f} -> S4(5-seed) OOF={m.oof_macro_f1:.6f}, Fold={m.fold_f1_mean:.6f}+-{m.fold_f1_std:.6f}")
 
 
+def step_tabular_resmlp() -> None:
+    """PR #16: Train 5-seed PyTorch TabularResMLP with in-fold Quantile-Normal scaling."""
+    t0 = time.perf_counter()
+    fold_mats, splits, y_idx, _ = build_fold_feature_cache(n_splits=N_SPLITS)
+    oof, test_p, m = run_tabular_resmlp_cv(
+        fold_mats,
+        splits,
+        y_idx,
+        seeds=(42, 1042, 2042, 3042, 4042),
+        epochs=40,
+        batch_size=256,
+        lr=2e-3,
+        hidden_dim=256,
+        dropout=0.25,
+    )
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(ARTIFACTS_DIR / "iter19_tab_resmlp_5seed_oof.npy", oof.astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter19_tab_resmlp_5seed_test.npy", test_p.astype(np.float32))
+
+    record_v2_iteration(
+        iter_id="iter_19_tabular_resmlp",
+        name="TabularResMLP (Quantile-Normal + 5-Seed GPU)",
+        models_dict={"tabular_resmlp_5seed": m.oof_macro_f1},
+        oof_probs=oof,
+        y_true_idx=y_idx,
+        splits=splits,
+        notes=f"5-seed TabularResMLP (hidden=256, SiLU, LayerNorm, label_smoothing=0.03) in {time.perf_counter() - t0:.1f}s.",
+    )
+    print(f"TabularResMLP (5-seed) OOF={m.oof_macro_f1:.6f}, Fold={m.fold_f1_mean:.6f}+-{m.fold_f1_std:.6f}")
+    print("Per-class F1:", {k: round(v, 5) for k, v in m.per_class_f1.items()})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--step", required=True)
@@ -597,6 +630,7 @@ def main() -> None:
         "xgb_stage1_2": step_xgb_stage1_2,
         "xgb_stage3_4": step_xgb_stage3_4,
         "catboost_staged": step_catboost_staged,
+        "tabular_resmlp": step_tabular_resmlp,
     }
     if args.step not in steps:
         raise ValueError(f"Unknown step {args.step!r}")
