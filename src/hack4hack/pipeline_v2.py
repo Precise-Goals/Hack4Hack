@@ -778,6 +778,49 @@ def step_postproc_nelder_mead() -> None:
     print("Multipliers:", pp["class_multipliers"])
 
 
+def step_error_slice_audit() -> None:
+    """PR #22: Compare V1 vs V2 OOF confusion matrices and hard-error slices."""
+    from sklearn.metrics import confusion_matrix
+
+    train_meta = load_machines("train")
+    y_idx = train_meta["label"].map(LABEL_TO_IDX).to_numpy(dtype=np.int64)
+    oof_v1 = np.load(ARTIFACTS_DIR / "iter4_ensemble_oof.npy")
+    oof_v2 = np.load(ARTIFACTS_DIR / "iter24_postproc_oof.npy")
+
+    p1 = np.argmax(oof_v1, axis=1)
+    p2 = np.argmax(oof_v2, axis=1)
+    err1 = p1 != y_idx
+    err2 = p2 != y_idx
+    hard1 = err1 & (oof_v1[np.arange(len(y_idx)), y_idx] >= 0.05)
+    hard2 = err2 & (oof_v2[np.arange(len(y_idx)), y_idx] >= 0.05)
+
+    train_meta = train_meta.copy()
+    train_meta["err_v1"] = err1
+    train_meta["err_v2"] = err2
+
+    audit = {
+        "v1_total_errors": int(err1.sum()),
+        "v2_total_errors": int(err2.sum()),
+        "v1_hard_errors": int(hard1.sum()),
+        "v2_hard_errors": int(hard2.sum()),
+        "v1_acc": round(float((~err1).mean()), 6),
+        "v2_acc": round(float((~err2).mean()), 6),
+        "error_by_sensor_mount": {
+            k: {"v1": round(float(g["err_v1"].mean()), 5), "v2": round(float(g["err_v2"].mean()), 5)}
+            for k, g in train_meta.groupby("sensor_mount")
+        },
+        "error_by_machine_type": {
+            k: {"v1": round(float(g["err_v1"].mean()), 5), "v2": round(float(g["err_v2"].mean()), 5)}
+            for k, g in train_meta.groupby("machine_type")
+        },
+        "v2_confusion_matrix": confusion_matrix(y_idx, p2).tolist(),
+    }
+    (REPORTS_DIR / "error_audit_v2.json").write_text(json.dumps(audit, indent=2), encoding="utf-8")
+    print(f"V1 errors={audit['v1_total_errors']} (hard={audit['v1_hard_errors']}) -> V2 errors={audit['v2_total_errors']} (hard={audit['v2_hard_errors']})")
+    print("Sensor mount error rates:", audit["error_by_sensor_mount"])
+    print("Machine type error rates:", audit["error_by_machine_type"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--step", required=True)
@@ -797,6 +840,7 @@ def main() -> None:
         "tenfold_gbdt": step_10fold_gbdt,
         "level2_stacker": step_level2_stacker,
         "postproc_nelder_mead": step_postproc_nelder_mead,
+        "error_slice_audit": step_error_slice_audit,
     }
     if args.step not in steps:
         raise ValueError(f"Unknown step {args.step!r}")
