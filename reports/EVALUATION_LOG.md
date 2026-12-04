@@ -61,6 +61,7 @@
 | `iter_17_xgb_stage3_4` | XGBoost CUDA Stage 3 Reg Optuna + Stage 4 (lr=0.01, 5-seed) | **0.9647** | 0.9646 ± 0.0037 | 0.9641 | 0.9466 | 0.9584 | 0.9745 | 0.9678 | 0.9760 |
 | `iter_18_catboost_staged` | CatBoost Staged Optuna + lr=0.02 5-Seed Fit | **0.9628** | 0.9628 ± 0.0041 | 0.9622 | 0.9436 | 0.9568 | 0.9739 | 0.9666 | 0.9732 |
 | `iter_19_tabular_resmlp` | TabularResMLP (Quantile-Normal + 5-Seed GPU) | **0.9619** | 0.9619 ± 0.0035 | 0.9614 | 0.9412 | 0.9561 | 0.9695 | 0.9673 | 0.9756 |
+| `iter_21_order_resnet_train` | OrderTrackedResNet1D (10-ch Order Spectra + Waveform + Residuals, 3-Seed) | **0.9631** | 0.9631 ± 0.0033 | 0.9626 | 0.9431 | 0.9514 | 0.9697 | 0.9683 | 0.9830 |
 
 ### V2 Iteration Notes
 - **`iter_10_curated_csv_v2_bench`** (DSP V2 Curated Features (172 cols) + Baseline LightGBM): OOF=`0.963702`, Regenerated 172-feature curated CSVs in 192.8s; OOF=0.963702 vs V1 iter_2_physics_lgbm=0.963291.
@@ -73,3 +74,4 @@
 - **`iter_17_xgb_stage3_4`** (XGBoost CUDA Stage 3 Reg Optuna + Stage 4 (lr=0.01, 5-seed)): OOF=`0.964651`, Stage 3 reg best={'subsample': 0.8891466019459815, 'colsample_bytree': 0.545993668135612, 'reg_alpha': 0.2664692065151386, 'reg_lambda': 0.9381544412682006, 'gamma': 0.06974559737719155} (3 pruned) -> Stage 4 lr=0.01, 5-seed mean_iter=955, OOF=0.964651 in 1853.8s.
 - **`iter_18_catboost_staged`** (CatBoost Staged Optuna + lr=0.02 5-Seed Fit): OOF=`0.962819`, Stage 1 OOF=0.961835 -> Stage 4 5-seed OOF=0.962819 (std=0.004088) in 4631.8s.
 - **`iter_19_tabular_resmlp`** (TabularResMLP (Quantile-Normal + 5-Seed GPU)): OOF=`0.961933`, 5-seed TabularResMLP (hidden=256, SiLU, LayerNorm, label_smoothing=0.03) in 433.7s.
+- **`iter_21_order_resnet_train`** (OrderTrackedResNet1D (10-ch Order Spectra + Waveform + Residuals, 3-Seed)): OOF=`0.963080`, 3-seed OrderTrackedResNet1D (22 epochs, AMP GTX 1650) reached OOF=0.963080 (vs V1 CNN 0.948326) in 7556.4s.

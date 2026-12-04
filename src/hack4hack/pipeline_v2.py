@@ -25,6 +25,7 @@ from hack4hack.cv_utils import evaluate_oof_folds, record_v2_iteration
 from hack4hack.data import load_all_raw, load_machines, save_curated_csv
 from hack4hack.features import extract_features
 from hack4hack.models_mlp import run_tabular_resmlp_cv
+from hack4hack.models_resnet_v2 import build_order_tracked_tensors, run_order_resnet_cv
 from hack4hack.models_tabular import compute_metrics, run_lgbm_cv, select_group_norm_columns
 from hack4hack.tuning_optuna import (
     tune_catboost_staged,
@@ -616,6 +617,47 @@ def step_tabular_resmlp() -> None:
     print("Per-class F1:", {k: round(v, 5) for k, v in m.per_class_f1.items()})
 
 
+def step_order_tracked_resnet() -> None:
+    """PR #18: Build order-tracked tensors and train 3-seed OrderTrackedResNet1D on GTX 1650."""
+    t0 = time.perf_counter()
+    X_train, train_df, X_test, test_df, bearings_df = load_all_raw(mmap_vibration=True)
+    time_tr, order_tr = build_order_tracked_tensors(X_train, train_df, bearings_df)
+    time_te, order_te = build_order_tracked_tensors(X_test, test_df, bearings_df)
+
+    fold_mats, splits, y_idx, _ = build_fold_feature_cache(n_splits=N_SPLITS)
+    oof, test_p, m = run_order_resnet_cv(
+        time_tr=time_tr,
+        order_tr=order_tr,
+        time_te=time_te,
+        order_te=order_te,
+        fold_mats=fold_mats,
+        splits=splits,
+        y_idx=y_idx,
+        seeds=(42, 1042, 2042),
+        epochs=22,
+        batch_size=128,
+        lr=1.5e-3,
+    )
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(ARTIFACTS_DIR / "iter21_order_resnet_3seed_oof.npy", oof.astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter21_order_resnet_3seed_test.npy", test_p.astype(np.float32))
+
+    record_v2_iteration(
+        iter_id="iter_21_order_resnet_train",
+        name="OrderTrackedResNet1D (10-ch Order Spectra + Waveform + Residuals, 3-Seed)",
+        models_dict={"order_tracked_resnet_3seed": m.oof_macro_f1},
+        oof_probs=oof,
+        y_true_idx=y_idx,
+        splits=splits,
+        notes=(
+            f"3-seed OrderTrackedResNet1D (22 epochs, AMP GTX 1650) reached OOF={m.oof_macro_f1:.6f} "
+            f"(vs V1 CNN 0.948326) in {time.perf_counter() - t0:.1f}s."
+        ),
+    )
+    print(f"OrderTrackedResNet1D (3-seed) OOF={m.oof_macro_f1:.6f}, Fold={m.fold_f1_mean:.6f}+-{m.fold_f1_std:.6f}")
+    print("Per-class F1:", {k: round(v, 5) for k, v in m.per_class_f1.items()})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--step", required=True)
@@ -631,6 +673,7 @@ def main() -> None:
         "xgb_stage3_4": step_xgb_stage3_4,
         "catboost_staged": step_catboost_staged,
         "tabular_resmlp": step_tabular_resmlp,
+        "order_tracked_resnet": step_order_tracked_resnet,
     }
     if args.step not in steps:
         raise ValueError(f"Unknown step {args.step!r}")
