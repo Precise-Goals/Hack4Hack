@@ -262,6 +262,33 @@
         "catboost_stage4_5seed": 0.962819
       },
       "notes": "Stage 1 OOF=0.961835 -> Stage 4 5-seed OOF=0.962819 (std=0.004088) in 4631.8s."
+    },
+    {
+      "id": "iter_19_tabular_resmlp",
+      "name": "TabularResMLP (Quantile-Normal + 5-Seed GPU)",
+      "oof_macro_f1": 0.961933,
+      "fold_f1_mean": 0.961931,
+      "fold_f1_std": 0.003452,
+      "penalized_score": 0.961413,
+      "fold_scores": [
+        0.955403,
+        0.963769,
+        0.96505,
+        0.963861,
+        0.96157
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.941186,
+        "imbalance": 0.956068,
+        "misalignment": 0.969493,
+        "bearing_fault": 0.967333,
+        "looseness": 0.975585
+      },
+      "models": {
+        "tabular_resmlp_5seed": 0.961933
+      },
+      "notes": "5-seed TabularResMLP (hidden=256, SiLU, LayerNorm, label_smoothing=0.03) in 433.7s."
     }
   ]
 }
