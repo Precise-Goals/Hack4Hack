@@ -28,6 +28,8 @@ from hack4hack.models_mlp import run_tabular_resmlp_cv
 from hack4hack.models_resnet_v2 import build_order_tracked_tensors, run_order_resnet_cv
 from hack4hack.models_tabular import compute_metrics, run_lgbm_cv, select_group_norm_columns
 from hack4hack.tuning_optuna import (
+    _eval_lgbm_multi_seed,
+    _eval_xgb_multi_seed,
     tune_catboost_staged,
     tune_lgbm_stage1_2,
     tune_lgbm_stage3_4,
@@ -658,6 +660,43 @@ def step_order_tracked_resnet() -> None:
     print("Per-class F1:", {k: round(v, 5) for k, v in m.per_class_f1.items()})
 
 
+def step_10fold_gbdt() -> None:
+    """PR #19: High-coverage 10-fold multi-seed XGBoost CUDA + LightGBM models (90% train/fold)."""
+    t0 = time.perf_counter()
+    fold_mats_10, splits_10, y_idx, _ = build_fold_feature_cache(n_splits=10)
+    opt_data = _load_optuna_params()
+    xgb_p = dict(opt_data["xgb_stage4"]["final_params"])
+    lgb_p = dict(opt_data["lgbm_stage4"]["final_params"])
+
+    _, xgb10_f1, xgb10_std, xgb10_oof, xgb10_test, _ = _eval_xgb_multi_seed(
+        fold_mats_10, splits_10, y_idx, xgb_p, seeds=(42, 1042, 2042), stopping_rounds=140
+    )
+    _, lgb10_f1, lgb10_std, lgb10_oof, lgb10_test, _ = _eval_lgbm_multi_seed(
+        fold_mats_10, splits_10, y_idx, lgb_p, seeds=(42, 1042, 2042), stopping_rounds=140
+    )
+
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(ARTIFACTS_DIR / "iter22_xgb_10fold_oof.npy", xgb10_oof.astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter22_xgb_10fold_test.npy", xgb10_test.astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter22_lgbm_10fold_oof.npy", lgb10_oof.astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter22_lgbm_10fold_test.npy", lgb10_test.astype(np.float32))
+
+    blend_oof = 0.5 * xgb10_oof + 0.5 * lgb10_oof
+    m = record_v2_iteration(
+        iter_id="iter_22_10fold_extra_gbdt",
+        name="10-Fold High-Coverage Tuned XGBoost + LightGBM (3-Seed Each)",
+        models_dict={"xgb_10fold_3seed": xgb10_f1, "lgbm_10fold_3seed": lgb10_f1},
+        oof_probs=blend_oof,
+        y_true_idx=y_idx,
+        splits=splits_10,
+        notes=(
+            f"90% train/fold coverage: XGB10 OOF={xgb10_f1:.6f} (std={xgb10_std:.6f}), "
+            f"LGBM10 OOF={lgb10_f1:.6f} (std={lgb10_std:.6f}) in {time.perf_counter() - t0:.1f}s."
+        ),
+    )
+    print(f"10-Fold XGB={xgb10_f1:.6f}, LGBM={lgb10_f1:.6f}, Blend OOF={m.oof_macro_f1:.6f}, Fold={m.fold_f1_mean:.6f}+-{m.fold_f1_std:.6f}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--step", required=True)
@@ -674,6 +713,7 @@ def main() -> None:
         "catboost_staged": step_catboost_staged,
         "tabular_resmlp": step_tabular_resmlp,
         "order_tracked_resnet": step_order_tracked_resnet,
+        "tenfold_gbdt": step_10fold_gbdt,
     }
     if args.step not in steps:
         raise ValueError(f"Unknown step {args.step!r}")
