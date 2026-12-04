@@ -737,6 +737,47 @@ def step_level2_stacker() -> None:
     print("Per-class F1:", {k: round(v, 5) for k, v in m.per_class_f1.items()})
 
 
+def step_postproc_nelder_mead() -> None:
+    """PR #21: Benchmark Macro-F1 post-processing (coordinate-ascent vs Nelder-Mead) in Nested CV."""
+    train_meta = load_machines("train")
+    y_idx = train_meta["label"].map(LABEL_TO_IDX).to_numpy(dtype=np.int64)
+    splits = get_cv_splits(y_idx, n_splits=N_SPLITS, random_state=RANDOM_STATE)
+
+    oof_stack = np.load(ARTIFACTS_DIR / "iter23_level2_stack_oof.npy").astype(np.float64)
+    test_stack = np.load(ARTIFACTS_DIR / "iter23_level2_stack_test.npy").astype(np.float64)
+
+    pp = benchmark_postprocessing_nested_cv(oof_stack, y_idx, splits)
+    w_arr = pp["weights_arr"]
+    cal_oof = oof_stack * w_arr[None, :]
+    cal_oof /= cal_oof.sum(axis=1, keepdims=True)
+    cal_test = test_stack * w_arr[None, :]
+    cal_test /= cal_test.sum(axis=1, keepdims=True)
+
+    np.save(ARTIFACTS_DIR / "iter24_postproc_oof.npy", cal_oof.astype(np.float32))
+    np.save(ARTIFACTS_DIR / "iter24_postproc_test.npy", cal_test.astype(np.float32))
+
+    opt_data = _load_optuna_params()
+    opt_data["postproc_v2"] = {
+        "best_postproc": pp["best_postproc"],
+        "best_nested_f1": pp["best_nested_f1"],
+        "scores": pp["scores"],
+        "class_multipliers": pp["class_multipliers"],
+    }
+    _save_optuna_params(opt_data)
+
+    m = record_v2_iteration(
+        iter_id="iter_24_postproc_nelder_mead",
+        name=f"Nested-CV Macro-F1 Post-Processing ({pp['best_postproc']})",
+        models_dict=pp["scores"],
+        oof_probs=cal_oof,
+        y_true_idx=y_idx,
+        splits=splits,
+        notes=f"Nested-CV scores={pp['scores']}; multipliers={pp['class_multipliers']}.",
+    )
+    print(f"Postproc best={pp['best_postproc']} Nested={pp['best_nested_f1']:.6f}, Full OOF={m.oof_macro_f1:.6f}")
+    print("Multipliers:", pp["class_multipliers"])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--step", required=True)
@@ -755,6 +796,7 @@ def main() -> None:
         "order_tracked_resnet": step_order_tracked_resnet,
         "tenfold_gbdt": step_10fold_gbdt,
         "level2_stacker": step_level2_stacker,
+        "postproc_nelder_mead": step_postproc_nelder_mead,
     }
     if args.step not in steps:
         raise ValueError(f"Unknown step {args.step!r}")
