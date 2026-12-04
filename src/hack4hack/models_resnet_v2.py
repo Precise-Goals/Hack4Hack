@@ -247,30 +247,26 @@ def run_order_resnet_cv(
     oof_accum = np.zeros((n_train, n_classes), dtype=np.float64)
     test_accum = np.zeros((n_test, n_classes), dtype=np.float64)
 
-    # Pre-scale tabular & channel stats per fold
-    fold_prepped: list[tuple[np.ndarray, ...]] = []
-    for f_id, ((X_tr, X_va, X_te), (tr_idx, va_idx)) in enumerate(zip(fold_mats, splits, strict=True)):
+    # Precompute strictly in-fold tabular transforms & channel scaling stats (keep raw signal tensors compact)
+    fold_stats: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
+    for f_id, ((X_tr, X_va, X_te), (tr_idx, _)) in enumerate(zip(fold_mats, splits, strict=True)):
         tab_tr, tab_va, tab_te = _fit_transform_fold_neural(X_tr, X_va, X_te, seed=RANDOM_STATE + f_id)
         tm_m, tm_s = _scale_signal_channels(time_tr, tr_idx, n_scale_ch=3)
         or_m, or_s = _scale_signal_channels(order_tr, tr_idx, n_scale_ch=4)
-        fold_prepped.append((
-            _apply_channel_scale(time_tr[tr_idx], tm_m, tm_s, 3),
-            _apply_channel_scale(order_tr[tr_idx], or_m, or_s, 4),
-            tab_tr,
-            _apply_channel_scale(time_tr[va_idx], tm_m, tm_s, 3),
-            _apply_channel_scale(order_tr[va_idx], or_m, or_s, 4),
-            tab_va,
-            _apply_channel_scale(time_te, tm_m, tm_s, 3),
-            _apply_channel_scale(order_te, or_m, or_s, 4),
-            tab_te,
-        ))
+        fold_stats.append((tab_tr, tab_va, tab_te, tm_m, tm_s, or_m, or_s))
 
     for seed in seeds:
         oof_s = np.zeros((n_train, n_classes), dtype=np.float64)
         test_s = np.zeros((n_test, n_classes), dtype=np.float64)
 
-        for f_id, ((tr_idx, va_idx), f_data) in enumerate(zip(splits, fold_prepped, strict=True)):
-            t_tr, o_tr, tb_tr, t_va, o_va, tb_va, t_te, o_te, tb_te = f_data
+        for f_id, ((tr_idx, va_idx), f_st) in enumerate(zip(splits, fold_stats, strict=True)):
+            tb_tr, tb_va, tb_te, tm_m, tm_s, or_m, or_s = f_st
+            t_tr = _apply_channel_scale(time_tr[tr_idx], tm_m, tm_s, 3)
+            o_tr = _apply_channel_scale(order_tr[tr_idx], or_m, or_s, 4)
+            t_va = _apply_channel_scale(time_tr[va_idx], tm_m, tm_s, 3)
+            o_va = _apply_channel_scale(order_tr[va_idx], or_m, or_s, 4)
+            t_te = _apply_channel_scale(time_te, tm_m, tm_s, 3)
+            o_te = _apply_channel_scale(order_te, or_m, or_s, 4)
             torch.manual_seed(int(seed) + f_id)
             if torch.cuda.is_available():
                 torch.cuda.manual_seed_all(int(seed) + f_id)

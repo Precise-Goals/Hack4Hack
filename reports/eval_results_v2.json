@@ -289,6 +289,33 @@
         "tabular_resmlp_5seed": 0.961933
       },
       "notes": "5-seed TabularResMLP (hidden=256, SiLU, LayerNorm, label_smoothing=0.03) in 433.7s."
+    },
+    {
+      "id": "iter_21_order_resnet_train",
+      "name": "OrderTrackedResNet1D (10-ch Order Spectra + Waveform + Residuals, 3-Seed)",
+      "oof_macro_f1": 0.96308,
+      "fold_f1_mean": 0.963073,
+      "fold_f1_std": 0.003334,
+      "penalized_score": 0.962573,
+      "fold_scores": [
+        0.957924,
+        0.965417,
+        0.966608,
+        0.965033,
+        0.960386
+      ],
+      "public_lb": null,
+      "per_class_f1": {
+        "healthy": 0.943055,
+        "imbalance": 0.951412,
+        "misalignment": 0.969697,
+        "bearing_fault": 0.968261,
+        "looseness": 0.982977
+      },
+      "models": {
+        "order_tracked_resnet_3seed": 0.96308
+      },
+      "notes": "3-seed OrderTrackedResNet1D (22 epochs, AMP GTX 1650) reached OOF=0.963080 (vs V1 CNN 0.948326) in 7556.4s."
     }
   ]
 }
